@@ -1,0 +1,286 @@
+package org.phoebus.applications.eslog;
+
+import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
+
+import javax.json.Json;
+import javax.json.JsonObject;
+import org.phoebus.applications.eslog.archivedjmslog.ElasticsearchModel;
+import org.phoebus.applications.eslog.archivedjmslog.JMSReceiverPool;
+import org.phoebus.applications.eslog.archivedjmslog.LiveModel;
+import org.phoebus.applications.eslog.archivedjmslog.LogArchiveModel;
+import org.phoebus.applications.eslog.model.EventLogMessage;
+import org.phoebus.framework.spi.AppDescriptor;
+import org.phoebus.framework.spi.AppInstance;
+import org.phoebus.ui.docking.DockItem;
+import org.phoebus.ui.docking.DockPane;
+import org.phoebus.util.time.TimeParser;
+
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.value.ObservableValue;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableColumn.CellDataFeatures;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.util.Callback;
+
+class EsLogInstance implements AppInstance
+{
+    /** Singleton instance maintained by {@link EsLogApp} */
+    static EsLogInstance INSTANCE = null;
+
+    private final AppDescriptor app;
+    // private final EsLog EsLog;
+    private final DockItem tab;
+
+    class LogCellFactory implements
+            Callback<TableColumn<EventLogMessage, String>, TableCell<EventLogMessage, String>>
+    {
+        @Override
+        public TableCell<EventLogMessage, String> call(
+                TableColumn<EventLogMessage, String> col)
+        {
+            final var tableCell = new TableCell<EventLogMessage, String>()
+            {
+                @Override
+                protected void updateItem(String item, boolean empty)
+                {
+                    // TODO: this is massively buggy since the content seems to
+                    // change at random when scrolling.
+                    super.updateItem(item, empty);
+
+                    if (!empty && (null != this.getTableRow().getItem()))
+                    {
+                        final var severity = this.getTableRow().getItem()
+                                .getPropertyValue(EventLogMessage.SEVERITY);
+                        switch (severity)
+                        {
+                        // TODO: get rid of the constants
+                        case "SEVERE":
+                            if (getIndex() % 2 == 1)
+                            {
+                                this.setStyle("-fx-background-color: #FF4444;");
+                            }
+                            else
+                            {
+                                this.setStyle("-fx-background-color: #FF7777;");
+                            }
+                            break;
+                        case "WARNING":
+                            if (getIndex() % 2 == 1)
+                            {
+                                this.setStyle("-fx-background-color: #FFFF44;");
+                            }
+                            else
+                            {
+                                this.setStyle("-fx-background-color: #FFFF77;");
+                            }
+                            break;
+                        default:
+                            break;
+                        }
+
+                        // TODO: selection, … in other words, make it usable
+
+                        this.setText(item);
+                    }
+                    else
+                    {
+                        this.setText(null);
+                        this.setStyle(null);
+                    }
+                }
+            };
+            return tableCell;
+        }
+    }
+
+    class LogValueFactory implements
+            Callback<CellDataFeatures<EventLogMessage, String>, ObservableValue<String>>
+    {
+        private String property;
+
+        public LogValueFactory(final String property)
+        {
+            this.property = property;
+        }
+
+        @Override
+        public ObservableValue<String> call(
+                CellDataFeatures<EventLogMessage, String> msg)
+        {
+            return new SimpleStringProperty(
+                    msg.getValue().getPropertyValue(this.property));
+        }
+    }
+
+    @SuppressWarnings("nls")
+    public EsLogInstance(final AppDescriptor app) throws Exception
+    {
+        this.app = app;
+
+        // controls
+        final var startBox = new TextField();
+        final var startLabel = new Label("_Start:");
+        startLabel.setMnemonicParsing(true);
+        startLabel.setLabelFor(startBox);
+
+        final var endBox = new TextField(TimeParser.NOW);
+        final var endLabel = new Label("_End:");
+        endLabel.setMnemonicParsing(true);
+        endLabel.setLabelFor(endBox);
+
+        final var timesBtn = new Button("_Times");
+        timesBtn.setMnemonicParsing(true);
+
+        final var filterBtn = new Button("_Filter");
+        filterBtn.setMnemonicParsing(true);
+
+        var m = createModel();
+        final var msgList = new TableView<EventLogMessage>(m.getObservable());
+        var colDate = new TableColumn<EventLogMessage, String>("Date");
+        colDate.setMinWidth(170);
+        colDate.setCellValueFactory(new LogValueFactory(EventLogMessage.DATE));
+        colDate.setCellFactory(new LogCellFactory());
+        msgList.getColumns().add(colDate);
+
+        var colSeverity = new TableColumn<EventLogMessage, String>("Severity");
+        colSeverity.setComparator(new SeverityComparator());
+        colSeverity.setMinWidth(90);
+        colSeverity.setCellValueFactory(
+                new LogValueFactory(EventLogMessage.SEVERITY));
+        colSeverity.setCellFactory(new LogCellFactory());
+        msgList.getColumns().add(colSeverity);
+
+        var colText = new TableColumn<EventLogMessage, String>("Text");
+        colText.setMinWidth(600);
+        colText.setCellValueFactory(new LogValueFactory(EventLogMessage.TEXT));
+        colText.setCellFactory(new LogCellFactory());
+        msgList.getColumns().add(colText);
+
+        var colHost = new TableColumn<EventLogMessage, String>("Host");
+        colHost.setMinWidth(100);
+        colHost.setCellValueFactory(new LogValueFactory(EventLogMessage.HOST));
+        colHost.setCellFactory(new LogCellFactory());
+        msgList.getColumns().add(colHost);
+
+        var colDelta = new TableColumn<EventLogMessage, String>("Delta");
+        colDelta.setMinWidth(100);
+        colDelta.setCellValueFactory(
+                new LogValueFactory(EventLogMessage.DELTA));
+        colDelta.setCellFactory(new LogCellFactory());
+        msgList.getColumns().add(colDelta);
+
+        m.updateFromArchive();
+
+        // geometry
+        final var layout = new GridPane();
+        layout.add(startLabel, 0, 0);
+        layout.add(startBox, 1, 0);
+        GridPane.setHgrow(startBox, Priority.SOMETIMES);
+        layout.add(endLabel, 2, 0);
+        layout.add(endBox, 3, 0);
+        GridPane.setHgrow(endBox, Priority.SOMETIMES);
+        layout.add(timesBtn, 4, 0);
+        layout.add(filterBtn, 5, 0);
+
+        layout.add(msgList, 0, 1, 6, 1);
+        GridPane.setVgrow(msgList, Priority.ALWAYS);
+        GridPane.setHgrow(msgList, Priority.ALWAYS);
+
+        tab = new DockItem(this, layout);
+        tab.addCloseCheck(() -> {
+            INSTANCE = null;
+            return CompletableFuture.completedFuture(true);
+        });
+        DockPane.getActiveDockPane().addTab(tab);
+    }
+
+    @SuppressWarnings("nls")
+    public LogArchiveModel createModel()
+    {
+        final String url = "https://sussrv04.ziti.uni-heidelberg.de";
+        final String index = "messagelog";
+        final String jms_url = "failover:(tcp://sussrv04.ziti.uni-heidelberg.de:61616)";
+        final String jms_user = null;
+        final String jms_password = null;
+        final String jms_topic = "test";
+
+        ElasticsearchModel<EventLogMessage> archive = null;
+        if (null != url)
+        {
+            archive = new ElasticsearchModel<EventLogMessage>(url, index,
+                    "CREATETIME", //$NON-NLS-1$
+                    EventLogMessage::fromElasticsearch)
+            {
+                @Override
+                protected JsonObject getTimeQuery(Instant from, Instant to)
+                {
+                    var df = new SimpleDateFormat(EventLogMessage.DATE_FORMAT);
+                    return Json.createObjectBuilder().add("range", Json
+                            .createObjectBuilder()
+                            .add(this.dateField, Json.createObjectBuilder()
+                                    .add("gte", df.format(from.toEpochMilli()))
+                                    .add("lte", df.format(to.toEpochMilli()))))
+                            .build();
+                }
+
+                @Override
+                public EventLogMessage[] getMessages()
+                {
+                    EventLogMessage[] result = super.getMessages();
+                    Instant lastTime = null;
+                    for (EventLogMessage msg : result)
+                    {
+                        var thisTime = msg.getTime();
+                        if (null != lastTime)
+                        {
+                            msg.setDelta(lastTime.toEpochMilli()
+                                    - thisTime.toEpochMilli());
+                        }
+                        lastTime = thisTime;
+                    }
+                    return result;
+                }
+            };
+        }
+        else
+        {
+            // TODO Activator.getLogger().config("No archive URL configured.");
+            // //$NON-NLS-1$
+        }
+
+        LiveModel<EventLogMessage> live = null;
+        if (null != jms_url)
+        {
+            var receiver = JMSReceiverPool.getReceiver(jms_url, jms_user,
+                    jms_password, jms_topic);
+            live = new LiveModel<>(receiver, jms_topic, "CREATETIME",
+                    EventLogMessage::fromJMS);
+        }
+        else
+        {
+            // TODO Activator.getLogger().config("No JMS URL configured.");
+            // //$NON-NLS-1$
+        }
+
+        return new LogArchiveModel(archive, live);
+    }
+
+    @Override
+    public AppDescriptor getAppDescriptor()
+    {
+        return app;
+    }
+
+    void raise()
+    {
+        // tab.select();
+    }
+}
