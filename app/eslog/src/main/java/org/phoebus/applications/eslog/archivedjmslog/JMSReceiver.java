@@ -208,6 +208,7 @@ public class JMSReceiver
 
     /** @see JMSConnectionListener */
     // @Override
+    @Override
     public void linkDown()
     {
         Logger.getLogger(Activator.ID).warning("JMS disconnected."); //$NON-NLS-1$
@@ -217,6 +218,7 @@ public class JMSReceiver
 
     /** @see JMSConnectionListener */
     // @Override
+    @Override
     public void linkUp(final String server)
     {
         Logger.getLogger(Activator.ID).info("JMS connected."); //$NON-NLS-1$
