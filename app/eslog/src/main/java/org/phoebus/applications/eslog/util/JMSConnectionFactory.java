@@ -103,6 +103,7 @@ public class JMSConnectionFactory
                                                (ActiveMQConnection) connection;
         amq_connection.addTransportListener(new TransportListener()
         {
+            @Override
             public void onCommand(Object cmd)
             {
                 // Ignore
@@ -110,16 +111,19 @@ public class JMSConnectionFactory
                 // in here
             }
 
+            @Override
             public void onException(IOException ex)
             {
                 // Ignore
             }
 
+            @Override
             public void transportInterupted()
             {
                 listener.linkDown();
             }
 
+            @Override
             public void transportResumed()
             {
                 listener.linkUp(amq_connection.getTransport().getRemoteAddress());
