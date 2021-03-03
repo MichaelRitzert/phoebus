@@ -51,8 +51,6 @@ class EsLogInstance implements AppInstance
                 @Override
                 protected void updateItem(String item, boolean empty)
                 {
-                    // TODO: this is massively buggy since the content seems to
-                    // change at random when scrolling.
                     super.updateItem(item, empty);
 
                     if (!empty && (null != this.getTableRow().getItem()))
@@ -83,6 +81,7 @@ class EsLogInstance implements AppInstance
                             }
                             break;
                         default:
+                            this.setStyle("");
                             break;
                         }
 
