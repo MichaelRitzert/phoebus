@@ -1,19 +1,22 @@
 package org.phoebus.logbook.olog.ui;
 
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.embed.swing.SwingFXUtils;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TitledPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.HBox;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
+import javafx.stage.DirectoryChooser;
 import org.commonmark.Extension;
 import org.commonmark.ext.gfm.tables.TableBlock;
 import org.commonmark.ext.gfm.tables.TablesExtension;
@@ -21,31 +24,25 @@ import org.commonmark.ext.image.attributes.ImageAttributesExtension;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.AttributeProvider;
 import org.commonmark.renderer.html.HtmlRenderer;
+import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.logbook.Attachment;
 import org.phoebus.logbook.LogClient;
 import org.phoebus.logbook.LogEntry;
 import org.phoebus.logbook.Logbook;
 import org.phoebus.logbook.Tag;
+import org.phoebus.ui.dialog.ExceptionDetailsErrorDialog;
 import org.phoebus.ui.javafx.ImageCache;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-import static org.phoebus.util.time.TimestampFormats.MILLI_FORMAT;
+import static org.phoebus.util.time.TimestampFormats.SECONDS_FORMAT;
 
 public class LogEntryDisplayController {
-
-    private static final Logger logger = Logger.getLogger(LogEntryDisplayController.class.getName());
-
 
     static final Image tag = ImageCache.getImage(LogEntryDisplayController.class, "/icons/add_tag.png");
     static final Image logbook = ImageCache.getImage(LogEntryDisplayController.class, "/icons/logbook-16.png");
@@ -64,18 +61,9 @@ public class LogEntryDisplayController {
     WebView logDescription;
 
     @FXML
-    HBox metaDataBox;
-    @FXML
-    ListView<String> logTags;
-    @FXML
-    ListView<String> LogLogbooks;
-
-    @FXML
     public TitledPane attachmentsPane;
     @FXML
-    public VBox attachments;
-    @FXML
-    public LogAttachmentsController attachmentsController;
+    public AttachmentsPreviewController attachmentsPreviewController;
 
     @FXML
     public TitledPane propertiesPane;
@@ -83,6 +71,24 @@ public class LogEntryDisplayController {
     public VBox properties;
     @FXML
     public LogPropertiesController propertiesController;
+    @FXML
+    private Button downloadButton;
+    @FXML
+    private ImageView logbookIcon;
+    @FXML
+    private Label logbooks;
+    @FXML
+    private ImageView tagIcon;
+    @FXML
+    private Label tags;
+    @FXML
+    private AnchorPane attachmentsAndPropertiesPane;
+    @FXML
+    private Label logEntryId;
+    @FXML
+    private Label level;
+    @FXML
+    private Button copyURLButton;
 
     private LogEntry logEntry;
 
@@ -94,55 +100,56 @@ public class LogEntryDisplayController {
         this.logClient = logClient;
     }
 
+    /**
+     * List of attachments selected in the preview's {@link ListView}.
+     */
+
+    private ObservableList<Attachment> selectedAttachments = FXCollections.observableArrayList();
+
     @FXML
     public void initialize() {
-        logTime.setStyle("-fx-font-weight: bold");
-        logTitle.setStyle("-fx-font-weight: bold");
-
-        logTags.setVisible(false);
-        LogLogbooks.setVisible(false);
-
-        logTags.setCellFactory(listView -> new ListCell<String>() {
-            @Override
-            public void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty) {
-                    setText(null);
-                    setGraphic(null);
-                } else {
-                    setGraphic(new ImageView(tag));
-                    setText(item);
-                }
-            }
-        });
-
-        LogLogbooks.setCellFactory(listView -> new ListCell<String>() {
-            @Override
-            public void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty) {
-                    setText(null);
-                    setGraphic(null);
-                } else {
-                    setGraphic(new ImageView(logbook));
-                    setText(item);
-                }
-            }
-        });
 
         List<Extension> extensions = Arrays.asList(TablesExtension.create(), ImageAttributesExtension.create());
         parser = Parser.builder().extensions(extensions).build();
         htmlRenderer = HtmlRenderer.builder()
                 .attributeProviderFactory(context -> new OlogAttributeProvider())
                 .extensions(extensions).build();
+
+        downloadButton.disableProperty().bind(Bindings.isEmpty(selectedAttachments));
+        attachmentsPreviewController.addListSelectionChangeListener(change -> {
+            while (change.next()) {
+                if (change.wasAdded()) {
+                    selectedAttachments.addAll(change.getAddedSubList());
+                }
+                if (change.wasRemoved()) {
+                    selectedAttachments.removeAll(change.getRemoved());
+                }
+            }
+        });
+
+        copyURLButton.visibleProperty().setValue(LogbookUIPreferences.web_client_root_URL != null
+            && !LogbookUIPreferences.web_client_root_URL.isEmpty());
+
+        clearLogView();
+    }
+
+    private void clearLogView() {
+        logbookIcon.setImage(null);
+        tagIcon.setImage(null);
+        logOwner.setText(null);
+        logTime.setText(null);
+        logTitle.setText(null);
+        logbooks.setText(null);
+        tags.setText(null);
+        logEntryId.setText(null);
+        level.setText(null);
     }
 
     public void refresh() {
         if (logEntry != null) {
 
-            // System.out.println("expand att: "+!logEntry.getAttachments().isEmpty()+ "
-            // tags: " + !logEntry.getTags().isEmpty() + "
-            // logbooks:"+!logEntry.getLogbooks().isEmpty());
+            logbookIcon.setImage(logbook);
+            tagIcon.setImage(tag);
 
             attachmentsPane.setExpanded(logEntry.getAttachments() != null && !logEntry.getAttachments().isEmpty());
             attachmentsPane.setVisible(logEntry.getAttachments() != null && !logEntry.getAttachments().isEmpty());
@@ -150,22 +157,12 @@ public class LogEntryDisplayController {
             propertiesPane.setExpanded(logEntry.getProperties() != null && !logEntry.getProperties().isEmpty());
             propertiesPane.setVisible(logEntry.getProperties() != null && !logEntry.getProperties().isEmpty());
 
-            int metaDataCount = logEntry.getLogbooks().size() >= logEntry.getTags().size() ? logEntry.getLogbooks().size() : logEntry.getTags().size();
-            metaDataBox.setPrefHeight(metaDataCount * 60);
-
-            logTags.setVisible(!logEntry.getTags().isEmpty());
-            logTags.setPrefHeight(metaDataCount * 60);
-            LogLogbooks.setVisible(!logEntry.getLogbooks().isEmpty());
-            LogLogbooks.setPrefHeight(metaDataCount * 60);
-
-            logTime.setText(MILLI_FORMAT.format(logEntry.getCreatedDate()));
-
+            logTime.setText(SECONDS_FORMAT.format(logEntry.getCreatedDate()));
             logOwner.setText(logEntry.getOwner());
 
             logTitle.setWrapText(true);
             logTitle.setText(logEntry.getTitle());
 
-            logDescription.setDisable(true);
             // Content is defined by the source (default) or description field. If both are null
             // or empty, do no load any content to the WebView.
             WebEngine webEngine = logDescription.getEngine();
@@ -180,37 +177,31 @@ public class LogEntryDisplayController {
             }
             ObservableList<String> logbookList = FXCollections.observableArrayList();
             logbookList.addAll(logEntry.getLogbooks().stream().map(Logbook::getName).collect(Collectors.toList()));
-            LogLogbooks.setItems(logbookList);
 
             ObservableList<String> tagList = FXCollections.observableArrayList();
             tagList.addAll(logEntry.getTags().stream().map(Tag::getName).collect(Collectors.toList()));
-            logTags.setItems(tagList);
 
-            ObservableList<File> fileAttachmentList = FXCollections.observableArrayList();
-            fileAttachmentList.setAll(logEntry.getAttachments().stream().map(Attachment::getFile).collect(Collectors.toList()));
-            attachmentsController.setFiles(fileAttachmentList);
-            ObservableList<Image> imagesAttachmentList = FXCollections.observableArrayList();
-            logEntry.getAttachments().stream().forEach(attachment -> {
-                try (FileInputStream fileInputStream = new FileInputStream(attachment.getFile())) {
-                    BufferedImage bufferedImage = ImageIO.read(fileInputStream);
-                    if (bufferedImage != null) {
-                        imagesAttachmentList.add(SwingFXUtils.toFXImage(bufferedImage, null));
-                    }
-                } catch (IOException e) {
-                    Logger.getLogger(LogEntryDisplayController.class.getName())
-                            .log(Level.WARNING, "Failed to add attachment to attachment list", e);
-                }
-            });
-            attachmentsController.setImages(imagesAttachmentList);
+            attachmentsPreviewController
+                    .setAttachments(FXCollections.observableArrayList(logEntry.getAttachments()));
 
             if (!logEntry.getProperties().isEmpty()) {
                 propertiesController.setProperties(logEntry.getProperties());
             }
-        }
-    }
 
-    public LogClient getLogClient() {
-        return logClient;
+            if (!logEntry.getLogbooks().isEmpty()) {
+                logbooks.setWrapText(false);
+                logbooks.setText(logEntry.getLogbooks().stream().map(Logbook::getName).collect(Collectors.joining(",")));
+            }
+
+            if (!logEntry.getTags().isEmpty()) {
+                tags.setText(logEntry.getTags().stream().map(Tag::getName).collect(Collectors.joining(",")));
+            } else {
+                tags.setText(null);
+            }
+
+            logEntryId.setText(Long.toString(logEntry.getId()));
+            level.setText(logEntry.getLevel());
+        }
     }
 
     public LogEntry getLogEntry() {
@@ -259,14 +250,53 @@ public class LogEntryDisplayController {
             if (node instanceof org.commonmark.node.Image) {
                 String src = map.get("src");
                 if (!src.toLowerCase().startsWith("http")) {
-                    String serviceUrl = LogEntryDisplayController.this.getLogClient().getServiceUrl();
-                    if(serviceUrl.endsWith("/")){
+                    String serviceUrl = logClient.getServiceUrl();
+                    if (serviceUrl.endsWith("/")) {
                         serviceUrl = serviceUrl.substring(0, serviceUrl.length() - 1);
                     }
-                    src =  serviceUrl + "/" + src;
+                    src = serviceUrl + "/" + src;
                 }
                 map.put("src", src);
             }
         }
+    }
+
+    /**
+     * Downloads all selected attachments to folder selected by user.
+     */
+    @FXML
+    public void downloadSelectedAttachments() {
+        final DirectoryChooser dialog = new DirectoryChooser();
+        dialog.setTitle(Messages.SelectFolder);
+        dialog.setInitialDirectory(new File(System.getProperty("user.home")));
+        File targetFolder = dialog.showDialog(attachmentsPane.getScene().getWindow());
+        JobManager.schedule("Save attachments job", (monitor) ->
+        {
+            selectedAttachments.stream().forEach(a -> downloadAttachment(targetFolder, a));
+        });
+    }
+
+    private void downloadAttachment(File targetFolder, Attachment attachment) {
+        try {
+            File targetFile = new File(targetFolder, attachment.getName());
+            if (targetFile.exists()) {
+                throw new Exception("Target file " + targetFile.getAbsolutePath() + " exists");
+            }
+            Files.copy(attachment.getFile().toPath(), targetFile.toPath());
+        } catch (Exception e) {
+            ExceptionDetailsErrorDialog.openError(attachmentsPane.getParent(), Messages.FileSave, Messages.FileSaveFailed, e);
+        }
+    }
+
+    /**
+     * Copies the URL of the log entry. The URL can be used to direct non-Phoebus clients to
+     * the HTML representation as served by the web client, see
+     * https://github.com/Olog/phoebus-olog-web-client
+     */
+    @FXML
+    public void copyURL(){
+        final ClipboardContent content = new ClipboardContent();
+        content.putString(LogbookUIPreferences.web_client_root_URL + "/" + logEntry.getId());
+        Clipboard.getSystemClipboard().setContent(content);
     }
 }
