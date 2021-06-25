@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
@@ -163,14 +164,16 @@ public class ElasticsearchClient
             throw new IllegalArgumentException("query is required."); //$NON-NLS-1$
         }
 
-        final String timeout = (null == this.scrollSettings) ? "1m" : this.scrollSettings.getTimeout();
+        Optional<String> pit_id = Optional.empty();
         
-        // first query: get the PIT ID
-        // TODO: properly encode all this
-        String uri = "/" + index + PIT_URL; //$NON-NLS-1$
-        uri += PIT_TIMEOUT_PARAMETER + timeout;
-        var pit = performQuery(uri, builder -> { return builder.POST(BodyPublishers.noBody()); });
-        var pit_id = pit.getString(RESPONSE_PIT_ID);
+        if (null != this.scrollSettings) {
+	        // first query: get the PIT ID
+	        // TODO: properly encode all this
+	        String uri = "/" + index + PIT_URL; //$NON-NLS-1$
+	        uri += PIT_TIMEOUT_PARAMETER + this.scrollSettings.getTimeout();
+	        var pit = performQuery(uri, builder -> { return builder.POST(BodyPublishers.noBody()); });
+	        pit_id = Optional.of(pit.getString(RESPONSE_PIT_ID));
+        }
 
     	JsonArrayBuilder search_after = null;
         do
@@ -188,24 +191,30 @@ public class ElasticsearchClient
                 nextQuery.add(QUERY_PAGE_SIZE_FIELD,
                         this.scrollSettings.getPageSize());
             }
-            nextQuery.add("pit", Json.createObjectBuilder()
-            		.add("id", pit_id)
-            		.add("keep_alive", timeout)
-            		);
-            if (null != search_after) nextQuery.add("search_after", search_after);
-            nextQuery.add("track_total_hits", false);
-            query = nextQuery.build();
-            String body = query.toString();
+            if (pit_id.isPresent()) {
+	            nextQuery.add("pit", Json.createObjectBuilder()
+                        .add("id", pit_id.get())
+                        .add("keep_alive", this.scrollSettings.getTimeout())
+                        );
+            }
+            if (null != search_after) {
+                nextQuery.add("search_after", search_after);
+                nextQuery.add("track_total_hits", false);
+            }
+            final var body = nextQuery.build().toString();
             // perform the HTTP request
             // strictly speaking, the documentation says this is a "GET"
             // request, but GET with body feels strange and POST works fine.
             final var result = performQuery("/_search", builder -> {
                 return builder.POST(BodyPublishers.ofString(body));
             });
-            pit_id = result.getString("pit_id");
+            // refresh!
+            if (pit_id.isPresent()) {
+                pit_id = Optional.of(result.getString("pit_id"));
+            }
             search_after = handleResponse(result);
-        } while (null != search_after);
-        clearScrolling(pit_id);
+        } while ((null != this.scrollSettings) && (null != search_after));
+        pit_id.ifPresent(this::clearScrolling);
     }
 
     /**
