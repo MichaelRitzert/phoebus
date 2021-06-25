@@ -1,5 +1,6 @@
 package org.phoebus.applications.eslog.esclient;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URI;
@@ -7,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.logging.Logger;
@@ -44,26 +46,38 @@ public class ElasticsearchClient
      * The name of the array in the second and later query containing the pit
      * information.
      */
-    protected static final String QUERY_PIT_INFORMATION = "pit"; //$NON-NLS-1$
+    protected static final String QUERY_PIT_OBJECT = "pit"; //$NON-NLS-1$
     /**
      * The name of the field in the second and later query containing the pit
      * id.
      */
-    protected static final String QUERY_PIT_ID = "it"; //$NON-NLS-1$
+    protected static final String QUERY_PIT_ID = "id"; //$NON-NLS-1$
     /**
-     * The name of the array within the {@link #RESPONSE_HITS_FIELD} field
+     * The name of the array within the {@link #RESPONSE_HITS_OBJECT} field
      * containing the actual hits.
      */
     protected static final String RESPONSE_HITS_ARRAY = "hits"; //$NON-NLS-1$
     /** The name of the field in the response containing the hit information. */
-    protected static final String RESPONSE_HITS_FIELD = "hits"; //$NON-NLS-1$
+    protected static final String RESPONSE_HITS_OBJECT = "hits"; //$NON-NLS-1$
     /** The field in the response containing the pit id. */
-    protected static final String RESPONSE_PIT_ID = "id"; //$NON-NLS-1$
+    protected static final String RESPONSE_PIT_ID = "pit_id"; //$NON-NLS-1$
     /** The URL to access to create the point-in-time. */
     protected static final String PIT_URL = "/_pit"; //$NON-NLS-1$
+    /** The pit field in the initial _pit query response. */
+    protected static final String PIT_PIT_ID = "id"; //$NON-NLS-1$
+    /** The keep-alive URI parameter. */
     protected static final String PIT_TIMEOUT_PARAMETER = "?keep_alive="; //$NON-NLS-1$
+    /** The keep-alive JSON field name. */
+    protected static final String PIT_TIMEOUT_FIELD = "keep_alive"; //$NON-NLS-1$
     /** The URL part to append for search queries. */
     protected static final String SEARCH_URL = "/_search"; //$NON-NLS-1$
+
+    /** The name of the PIT search_after field.*/
+    protected static final String SEARCH_AFTER = "search_after"; //$NON-NLS-1$
+    /** The name of the sort field. */
+    protected static final String SORT = "sort"; //$NON-NLS-1$
+    /** The name of the track_total_hits setting field. */
+    protected static final String TRACK_TOTAL_HITS = "track_total_hits"; //$NON-NLS-1$
 
     /**
      * The {@link HttpClient} to use for HTTP(S) requests.
@@ -172,7 +186,7 @@ public class ElasticsearchClient
 	        String uri = "/" + index + PIT_URL; //$NON-NLS-1$
 	        uri += PIT_TIMEOUT_PARAMETER + this.scrollSettings.getTimeout();
 	        var pit = performQuery(uri, builder -> { return builder.POST(BodyPublishers.noBody()); });
-	        pit_id = Optional.of(pit.getString(RESPONSE_PIT_ID));
+	        pit_id = Optional.of(pit.getString(PIT_PIT_ID));
         }
 
     	JsonArrayBuilder search_after = null;
@@ -192,25 +206,25 @@ public class ElasticsearchClient
                         this.scrollSettings.getPageSize());
             }
             if (pit_id.isPresent()) {
-	            nextQuery.add("pit", Json.createObjectBuilder()
-                        .add("id", pit_id.get())
-                        .add("keep_alive", this.scrollSettings.getTimeout())
+	            nextQuery.add(QUERY_PIT_OBJECT, Json.createObjectBuilder()
+                        .add(QUERY_PIT_ID, pit_id.get())
+                        .add(PIT_TIMEOUT_FIELD, this.scrollSettings.getTimeout())
                         );
             }
             if (null != search_after) {
-                nextQuery.add("search_after", search_after);
-                nextQuery.add("track_total_hits", false);
+                nextQuery.add(SEARCH_AFTER, search_after);
+                nextQuery.add(TRACK_TOTAL_HITS, false);
             }
             final var body = nextQuery.build().toString();
             // perform the HTTP request
             // strictly speaking, the documentation says this is a "GET"
             // request, but GET with body feels strange and POST works fine.
-            final var result = performQuery("/_search", builder -> {
+            final var result = performQuery(SEARCH_URL, builder -> {
                 return builder.POST(BodyPublishers.ofString(body));
             });
             // refresh!
             if (pit_id.isPresent()) {
-                pit_id = Optional.of(result.getString("pit_id"));
+                pit_id = Optional.of(result.getString(RESPONSE_PIT_ID));
             }
             search_after = handleResponse(result);
         } while ((null != this.scrollSettings) && (null != search_after));
@@ -245,7 +259,7 @@ public class ElasticsearchClient
             }
         }
 
-        final JsonArray array = result.getJsonObject(RESPONSE_HITS_FIELD)
+        final JsonArray array = result.getJsonObject(RESPONSE_HITS_OBJECT)
                 .getJsonArray(RESPONSE_HITS_ARRAY);
         final int count = array.size();
         if (0 == count)
@@ -267,7 +281,7 @@ public class ElasticsearchClient
         // the last hit's sort array contains the data to be used as
         // "search_after" in the next query.
         var ret = Json.createArrayBuilder();
-        array.getJsonObject(count - 1).getJsonArray("sort").forEach(ret::add); 
+        array.getJsonObject(count - 1).getJsonArray(SORT).forEach(ret::add);
 	    return ret;
     }
 
@@ -305,9 +319,12 @@ public class ElasticsearchClient
         {
             try (var body = response.body())
             {
-                LOGGER.warning(body.toString());
+                new BufferedReader(
+                    new InputStreamReader(body, StandardCharsets.UTF_8))
+                        .lines()
+                        .forEach(LOGGER::warning);
             }
-            throw new RuntimeException(response.toString());
+            throw new RuntimeException("Query failed."); //$NON-NLS-1$
         }
         try (var body = response.body();
                 var reader = Json.createReader(new InputStreamReader(body)))
