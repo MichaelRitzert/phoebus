@@ -240,8 +240,8 @@ class EsLogInstance implements AppInstance
                         var thisTime = msg.getTime();
                         if (null != lastTime)
                         {
-                            msg.setDelta(lastTime.toEpochMilli()
-                                    - thisTime.toEpochMilli());
+                            msg.setDelta(thisTime.toEpochMilli()
+                                    - lastTime.toEpochMilli());
                         }
                         lastTime = thisTime;
                     }
