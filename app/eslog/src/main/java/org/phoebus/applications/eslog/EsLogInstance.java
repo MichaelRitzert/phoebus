@@ -176,6 +176,8 @@ class EsLogInstance implements AppInstance
         colDelta.setCellFactory(new LogCellFactory());
         msgList.getColumns().add(colDelta);
 
+        msgList.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
         m.updateFromArchive();
 
         // geometry
