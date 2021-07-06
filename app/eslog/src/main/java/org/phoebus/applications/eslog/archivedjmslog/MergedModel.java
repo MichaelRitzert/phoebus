@@ -173,7 +173,7 @@ public class MergedModel<T extends LogMessage>
      *            reception of live messages via JMS.
      */
     public void setTimerange(final String start_spec, final String end_spec)
-            throws Exception
+            throws IllegalArgumentException
     {
         Activator.checkParameterString(start_spec, "start_spec"); //$NON-NLS-1$
         Activator.checkParameterString(end_spec, "end_spec"); //$NON-NLS-1$

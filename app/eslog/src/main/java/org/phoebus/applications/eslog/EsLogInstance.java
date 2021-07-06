@@ -15,7 +15,6 @@ import org.phoebus.framework.spi.AppDescriptor;
 import org.phoebus.framework.spi.AppInstance;
 import org.phoebus.ui.docking.DockItem;
 import org.phoebus.ui.docking.DockPane;
-import org.phoebus.util.time.TimeParser;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
@@ -123,25 +122,35 @@ class EsLogInstance implements AppInstance
     public EsLogInstance(final AppDescriptor app) throws Exception
     {
         this.app = app;
+        var m = createModel();
 
         // controls
-        final var startBox = new TextField();
+        final var startBox = new TextField(m.getStartSpec());
         final var startLabel = new Label("_Start:");
         startLabel.setMnemonicParsing(true);
         startLabel.setLabelFor(startBox);
 
-        final var endBox = new TextField(TimeParser.NOW);
+        final var endBox = new TextField(m.getEndSpec());
         final var endLabel = new Label("_End:");
         endLabel.setMnemonicParsing(true);
         endLabel.setLabelFor(endBox);
 
-        final var timesBtn = new Button("_Times");
-        timesBtn.setMnemonicParsing(true);
+        startBox.setOnAction(e -> {
+            try {
+                m.setTimerange(startBox.getText(), endBox.getText());
+            } catch(IllegalArgumentException ex) {
+            }
+        });
+        endBox.setOnAction(e -> {
+            try {
+                m.setTimerange(startBox.getText(), endBox.getText());
+            } catch(IllegalArgumentException ex) {
+            }
+        });
 
         final var filterBtn = new Button("_Filter");
         filterBtn.setMnemonicParsing(true);
 
-        var m = createModel();
         final var msgList = new TableView<EventLogMessage>(m.getObservable());
         var colDate = new TableColumn<EventLogMessage, String>("Date");
         colDate.setMinWidth(170);
@@ -188,7 +197,6 @@ class EsLogInstance implements AppInstance
         layout.add(endLabel, 2, 0);
         layout.add(endBox, 3, 0);
         GridPane.setHgrow(endBox, Priority.SOMETIMES);
-        layout.add(timesBtn, 4, 0);
         layout.add(filterBtn, 5, 0);
 
         layout.add(msgList, 0, 1, 6, 1);
