@@ -73,11 +73,11 @@ class EsLogInstance implements AppInstance
                         case "WARNING":
                             if (getIndex() % 2 == 1)
                             {
-                                this.setStyle("-fx-background-color: #FFFF44;");
+                                this.setStyle("-fx-background-color: #FFFF33;");
                             }
                             else
                             {
-                                this.setStyle("-fx-background-color: #FFFF77;");
+                                this.setStyle("-fx-background-color: #FFFF88;");
                             }
                             break;
                         default:
