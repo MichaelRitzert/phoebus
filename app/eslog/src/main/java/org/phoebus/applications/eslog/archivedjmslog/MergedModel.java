@@ -56,33 +56,17 @@ public class MergedModel<T extends LogMessage>
 
     protected void expireMessages()
     {
-        var parsed = TimeParser.parseInstantOrTemporalAmount(this.startSpec);
-        if (null == parsed)
+        Instant cutoff;
+        try
         {
-            Logger.getLogger(Activator.ID)
-                    .info(String.format(
-                            "Cannot expire: start time cannot be parsed: %s", //$NON-NLS-1$
-                            this.startSpec));
+            cutoff = timeSpecToInstant(this.startSpec);
+        }
+        catch (IllegalArgumentException e)
+        {
+            // the error has been logged, and there is nothing more we can do
+            // about it.
             return;
         }
-
-        Instant cutoff;
-        if (parsed instanceof Instant)
-            cutoff = (Instant) parsed;
-        else
-        {
-            // TODO: why does the "-" get lost in the first place?
-            if (this.startSpec.startsWith("-")) //$NON-NLS-1$
-            {
-                cutoff = Instant.now().minus((TemporalAmount) parsed);
-            }
-            else
-            {
-                // not that this makes a lot of sense…
-                cutoff = Instant.now().plus((TemporalAmount) parsed);
-            }
-        }
-
         Logger.getLogger(Activator.ID)
                 .fine(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
 
@@ -193,12 +177,37 @@ public class MergedModel<T extends LogMessage>
     {
         Activator.checkParameterString(start_spec, "start_spec"); //$NON-NLS-1$
         Activator.checkParameterString(end_spec, "end_spec"); //$NON-NLS-1$
-        // First parse, so that invalid inputs throw an Exception and the local
-        // fields are not updated.
-        // new StartEndTimeParser(start_spec, end_spec);
+
+        // parse to detect invalid strings.
+        timeSpecToInstant(start_spec);
+        timeSpecToInstant(end_spec);
+
+        // only then assign to our local variable.
         this.startSpec = start_spec;
         this.endSpec = end_spec;
         updateFromArchive();
+    }
+
+    static Instant timeSpecToInstant(final String spec)
+            throws IllegalArgumentException
+    {
+        var parsed = TimeParser.parseInstantOrTemporalAmount(spec);
+        if (null == parsed)
+        {
+            var errorText = String.format(
+                    "Time specification cannot be parsed: %s", //$NON-NLS-1$
+                    spec);
+            Logger.getLogger(Activator.ID).info(errorText);
+            throw new IllegalArgumentException(errorText);
+        }
+
+        if (parsed instanceof Instant) return (Instant) parsed;
+
+        // TODO: why does the "-" get lost in the first place?
+        if (spec.startsWith("-")) //$NON-NLS-1$
+            return Instant.now().minus((TemporalAmount) parsed);
+        else
+            return Instant.now().plus((TemporalAmount) parsed);
     }
 
     /**
@@ -210,31 +219,14 @@ public class MergedModel<T extends LogMessage>
         if (null != this.live)
         {
             if (TimeParser.NOW.equals(this.endSpec))
-            {
                 this.live.start();
-            }
             else
-            {
                 this.live.stop();
-            }
         }
         if (null != this.archive)
         {
-            // StartEndTimeParser parser;
-            try
-            {
-                // parser = new StartEndTimeParser(this.startSpec,
-                // this.endSpec);
-                // this.archive.refresh(parser.getStart().toInstant(),
-                // parser.getEnd().toInstant(), 0 /* all */);
-                this.archive.refresh(Instant.ofEpochMilli(1490000000000L),
-                        Instant.now(), 100);
-            }
-            catch (Exception e)
-            {
-                // we verified the inputs with exactly the same call, so this
-                // cannot happen.
-            }
+            this.archive.refresh(timeSpecToInstant(this.startSpec),
+                    timeSpecToInstant(this.endSpec), 0);
         }
     }
 }
