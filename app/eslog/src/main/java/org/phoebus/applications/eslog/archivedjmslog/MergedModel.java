@@ -3,6 +3,7 @@ package org.phoebus.applications.eslog.archivedjmslog;
 import java.lang.reflect.Array;
 import java.lang.reflect.ParameterizedType;
 import java.time.Instant;
+import java.time.temporal.TemporalAmount;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.concurrent.Executors;
@@ -55,20 +56,36 @@ public class MergedModel<T extends LogMessage>
 
     protected void expireMessages()
     {
-        Instant cutoff = Instant.now();
-        try
+        var parsed = TimeParser.parseInstantOrTemporalAmount(this.startSpec);
+        if (null == parsed)
         {
-            /*
-             * final TimeParser times = new StartEndTimeParser( this.startSpec,
-             * this.endSpec); cutoff = times.getStart().getTime().getTime();
-             */
-        }
-        catch (Exception e)
-        {
-            // shouldn't happen since we verify on setting changes
-            e.printStackTrace();
+            Logger.getLogger(Activator.ID)
+                    .info(String.format(
+                            "Cannot expire: start time cannot be parsed: %s", //$NON-NLS-1$
+                            this.startSpec));
             return;
         }
+
+        Instant cutoff;
+        if (parsed instanceof Instant)
+            cutoff = (Instant) parsed;
+        else
+        {
+            // TODO: why does the "-" get lost in the first place?
+            if (this.startSpec.startsWith("-")) //$NON-NLS-1$
+            {
+                cutoff = Instant.now().minus((TemporalAmount) parsed);
+            }
+            else
+            {
+                // not that this makes a lot of sense…
+                cutoff = Instant.now().plus((TemporalAmount) parsed);
+            }
+        }
+
+        Logger.getLogger(Activator.ID)
+                .fine(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
+
         long expired = 0L;
         synchronized (this.messages)
         {
