@@ -18,6 +18,7 @@ import org.phoebus.ui.docking.DockPane;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
+import javafx.event.ActionEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
@@ -37,6 +38,11 @@ class EsLogInstance implements AppInstance
     private final AppDescriptor app;
     // private final EsLog EsLog;
     private final DockItem tab;
+
+    static final String[] PROPERTIES = { EventLogMessage.HOST,
+            EventLogMessage.SEVERITY, EventLogMessage.TEXT };
+
+    private LogArchiveModel model;
 
     class LogCellFactory implements
             Callback<TableColumn<EventLogMessage, String>, TableCell<EventLogMessage, String>>
@@ -122,36 +128,50 @@ class EsLogInstance implements AppInstance
     public EsLogInstance(final AppDescriptor app) throws Exception
     {
         this.app = app;
-        var m = createModel();
+        model = createModel();
 
         // controls
-        final var startBox = new TextField(m.getStartSpec());
+        final var startBox = new TextField(model.getStartSpec());
         final var startLabel = new Label("_Start:");
         startLabel.setMnemonicParsing(true);
         startLabel.setLabelFor(startBox);
 
-        final var endBox = new TextField(m.getEndSpec());
+        final var endBox = new TextField(model.getEndSpec());
         final var endLabel = new Label("_End:");
         endLabel.setMnemonicParsing(true);
         endLabel.setLabelFor(endBox);
 
         startBox.setOnAction(e -> {
-            try {
-                m.setTimerange(startBox.getText(), endBox.getText());
-            } catch(IllegalArgumentException ex) {
+            try
+            {
+                model.setTimerange(startBox.getText(), endBox.getText());
+                startBox.setStyle("");
+            }
+            catch (IllegalArgumentException ex)
+            {
+                startBox.setStyle("-fx-background-color: #FF7777");
             }
         });
         endBox.setOnAction(e -> {
-            try {
-                m.setTimerange(startBox.getText(), endBox.getText());
-            } catch(IllegalArgumentException ex) {
+            try
+            {
+                model.setTimerange(startBox.getText(), endBox.getText());
+                endBox.setStyle("");
+            }
+            catch (IllegalArgumentException ex)
+            {
+                endBox.setStyle("-fx-background-color: #FF7777");
             }
         });
 
+        // final var timesBtn = new Button("_Times");
+        // timesBtn.setMnemonicParsing(true);
+
         final var filterBtn = new Button("_Filter");
         filterBtn.setMnemonicParsing(true);
+        filterBtn.setOnAction(this::openFilterDialog);
 
-        final var msgList = new TableView<EventLogMessage>(m.getObservable());
+        final var msgList = new TableView<EventLogMessage>(model.getObservable());
         var colDate = new TableColumn<EventLogMessage, String>("Date");
         colDate.setMinWidth(170);
         colDate.setCellValueFactory(new LogValueFactory(EventLogMessage.DATE));
@@ -187,7 +207,7 @@ class EsLogInstance implements AppInstance
 
         msgList.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
-        m.updateFromArchive();
+        model.updateFromArchive();
 
         // geometry
         final var layout = new GridPane();
@@ -197,6 +217,7 @@ class EsLogInstance implements AppInstance
         layout.add(endLabel, 2, 0);
         layout.add(endBox, 3, 0);
         GridPane.setHgrow(endBox, Priority.SOMETIMES);
+        // layout.add(timesBtn, 4, 0);
         layout.add(filterBtn, 5, 0);
 
         layout.add(msgList, 0, 1, 6, 1);
@@ -286,6 +307,15 @@ class EsLogInstance implements AppInstance
     public AppDescriptor getAppDescriptor()
     {
         return app;
+    }
+
+    private Object openFilterDialog(ActionEvent e)
+    {
+        var dialog = new FilterDialog(model.getFilters());
+
+        var result = dialog.showAndWait();
+        result.ifPresent(model::setFilters);
+        return null;
     }
 
     void raise()

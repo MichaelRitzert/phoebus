@@ -2,6 +2,7 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.ParameterizedType;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.TemporalAmount;
 import java.util.Arrays;
@@ -192,7 +193,7 @@ public class MergedModel<T extends LogMessage>
             throws IllegalArgumentException
     {
         var parsed = TimeParser.parseInstantOrTemporalAmount(spec);
-        if (null == parsed)
+        if ((null == parsed) || (parsed.equals(Duration.ZERO) && !TimeParser.NOW.equals(spec)))
         {
             var errorText = String.format(
                     "Time specification cannot be parsed: %s", //$NON-NLS-1$
