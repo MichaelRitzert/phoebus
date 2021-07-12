@@ -2,141 +2,84 @@ package de.uniheidelberg.ziti.configdb.views;
 
 import java.util.List;
 
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.stage.Window;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
 import de.uniheidelberg.ziti.configdb.models.DBFileInfo;
 
 public class SelectFileInDBDialog extends Dialog<DBFileInfo>
 {
-
-    private Label searchText;
-    private TableView resultTable;
-    private DBFileInfo selectedFile;
+    private TextField searchText;
+    private TableView<DBFileInfo> resultTable;
 
     public SelectFileInDBDialog()
     {
-    }
+        super();
 
-    @Override
-    public void create()
-    {
-        super.create();
         setTitle(Messages.SelectFileInDBDialog_Title);
-        setMessage(Messages.SelectFileInDBDialog_Message);
-        getButton(IDialogConstants.OK_ID).setEnabled(false);
-    }
+        setHeaderText(Messages.SelectFileInDBDialog_Message);
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK,
+                ButtonType.CANCEL);
+        getDialogPane().lookupButton(ButtonType.OK).setDisable(true);
 
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        final Composite area = (Composite) super.createDialogArea(parent);
-        final Composite container = new Composite(area, SWT.NONE);
-        container.setLayoutData(new GridData(
-                GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL));
-        final GridLayout layout = new GridLayout();
-        layout.numColumns = 3;
-        container.setLayout(layout);
+        final var layout = new GridPane();
+        layout.setHgap(10);
+        layout.setVgap(10);
+        layout.setPadding(new Insets(20, 150, 10, 10));
 
-        final Label lbl = new Label(container, SWT.LEFT);
-        lbl.setText(Messages.SelectFileInDBDialog_SearchLabel);
+        layout.add(new Label(Messages.SelectFileInDBDialog_SearchLabel), 0, 0);
 
-        this.searchText = new Text(container, SWT.SINGLE);
+        this.searchText = new TextField();
+        layout.add(this.searchText, 1, 0);
         this.searchText.setText("%"); //$NON-NLS-1$
-        this.searchText.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+        // this.searchText.setLayoutData(new
+        // GridData(GridData.FILL_HORIZONTAL));
 
-        final Button searchButton = new Button(container, SWT.PUSH);
+        final Button searchButton = new Button();
+        layout.add(searchButton, 2, 0);
         searchButton.setText(Messages.SelectFileInDBDialog_SearchButton);
-        searchButton.addSelectionListener(new SelectionAdapter()
-        {
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                search();
-            }
-        });
+        searchButton.setOnAction(e -> search());
 
-        final Table table = new Table(container,
-                SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL);
-        table.setHeaderVisible(true);
-        table.setLinesVisible(true);
-        table.setEnabled(false);
-        final GridData gridData = new GridData();
-        gridData.horizontalAlignment = GridData.FILL;
-        gridData.horizontalSpan = 3;
-        gridData.verticalAlignment = GridData.FILL;
-        gridData.grabExcessVerticalSpace = true;
-        gridData.heightHint = 100;
-        table.setLayoutData(gridData);
+        this.resultTable = new TableView<>();
+        layout.add(this.resultTable, 0, 1, 3, 1);
+        this.resultTable.setDisable(true);
 
-        this.resultTable = new TableViewer(table);
-        final TableViewerColumn col1 = new TableViewerColumn(this.resultTable,
-                SWT.LEFT);
-        ColumnViewerToolTipSupport.enableFor(this.resultTable);
-        col1.getColumn().setText(Messages.SelectFileInDBDialog_ColumnName);
-        col1.getColumn().setWidth(400);
-        col1.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((DBFileInfo) element).getFileName();
-            }
+        final var col1 = new TableColumn<DBFileInfo, String>(
+                Messages.SelectFileInDBDialog_ColumnName);
+        // ColumnViewerToolTipSupport.enableFor(this.resultTable);
+        col1.setPrefWidth(400);
+        this.resultTable.getColumns().add(col1);
+        col1.setCellValueFactory(dbfi -> new SimpleStringProperty(
+                dbfi.getValue().getFileName()));
+        // public String getToolTipText(Object element)
+        // {
+        // return ((DBFileInfo) element).getDescription();
+        // }
 
-            @Override
-            public String getToolTipText(Object element)
-            {
-                return ((DBFileInfo) element).getDescription();
-            }
-        });
+        this.resultTable.setItems(null);
 
-        this.resultTable.setContentProvider(new IStructuredContentProvider()
-        {
-
-            @Override
-            public void dispose()
-            {
-                // nothing to do, here
-            }
-
-            @SuppressWarnings("unchecked")
-            @Override
-            public Object[] getElements(Object inputElement)
-            {
-                return ((List<DBFileInfo>) inputElement).toArray();
-            }
-
-            @Override
-            public void inputChanged(Viewer viewer, Object oldInput,
-                    Object newInput)
-            {
-                // nothing to do, here
-            }
-        });
-
-        this.resultTable.setInput(null);
-
-        area.pack();
-        container.pack();
-        return area;
+        getDialogPane().setContent(layout);
+        setResultConverter(this::buttonPressed);
     }
 
-    public DBFileInfo getSelectedFile()
+    private DBFileInfo buttonPressed(ButtonType button)
     {
-        return this.selectedFile;
-    }
-
-    @Override
-    protected void okPressed()
-    {
-        final IStructuredSelection sel = (IStructuredSelection) this.resultTable
-                .getSelection();
-        final DBFileInfo entry = (DBFileInfo) sel.getFirstElement();
-        this.selectedFile = entry;
-        super.okPressed();
+        if (button != ButtonType.OK)
+        {
+            return null;
+        }
+        return this.resultTable.getSelectionModel().getSelectedItem();
     }
 
     void search()
@@ -149,23 +92,23 @@ public class SelectFileInDBDialog extends Dialog<DBFileInfo>
                 pattern = "%"; //$NON-NLS-1$
             }
             final List<DBFileInfo> result = reader.getFileListing(pattern);
-            getButton(IDialogConstants.OK_ID).setEnabled(!result.isEmpty());
-            this.resultTable.getTable().setEnabled(!result.isEmpty());
+            getDialogPane().lookupButton(ButtonType.OK)
+                    .setDisable(result.isEmpty());
+            this.resultTable.setDisable(result.isEmpty());
             if (result.isEmpty())
             {
-                this.resultTable.setInput(null);
-                setErrorMessage(Messages.SelectFileInDBDialog_NoResultsError);
+                this.resultTable.setItems(null);
+                // setErrorMessage(Messages.SelectFileInDBDialog_NoResultsError);
                 return;
             }
-            this.resultTable.setInput(result);
-            this.resultTable.setSelection(
-                    new StructuredSelection(this.resultTable.getElementAt(0)),
-                    true);
-            setErrorMessage(null);
+            this.resultTable
+                    .setItems(FXCollections.observableArrayList(result));
+            this.resultTable.getSelectionModel().select(0);
+            // setErrorMessage(null);
         }
         catch (final Exception e)
         {
-            setErrorMessage(e.getMessage());
+            // setErrorMessage(e.getMessage());
         }
     }
 }
