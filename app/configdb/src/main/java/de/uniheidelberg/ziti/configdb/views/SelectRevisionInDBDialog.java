@@ -1,314 +1,154 @@
 package de.uniheidelberg.ziti.configdb.views;
 
-import java.util.List;
 import java.util.Map;
 
-import org.eclipse.jface.dialogs.IDialogConstants;
-import org.eclipse.jface.dialogs.TitleAreaDialog;
-import org.eclipse.jface.viewers.ColumnLabelProvider;
-import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
-import org.eclipse.jface.viewers.ISelectionChangedListener;
-import org.eclipse.jface.viewers.IStructuredContentProvider;
-import org.eclipse.jface.viewers.IStructuredSelection;
-import org.eclipse.jface.viewers.SelectionChangedEvent;
-import org.eclipse.jface.viewers.StructuredSelection;
-import org.eclipse.jface.viewers.TableViewer;
-import org.eclipse.jface.viewers.TableViewerColumn;
-import org.eclipse.jface.viewers.Viewer;
-import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.SelectionAdapter;
-import org.eclipse.swt.events.SelectionEvent;
-import org.eclipse.swt.events.SelectionListener;
-import org.eclipse.swt.layout.GridData;
-import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
-import org.eclipse.swt.widgets.Shell;
-import org.eclipse.swt.widgets.Table;
-import org.eclipse.swt.widgets.Text;
-
+import javafx.beans.property.SimpleLongProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
 import de.uniheidelberg.ziti.configdb.models.DBBranchHistory;
 import de.uniheidelberg.ziti.configdb.models.DBCommitInfo;
 import de.uniheidelberg.ziti.configdb.models.DBFileInfo;
-import javafx.scene.control.Dialog;
 
 public class SelectRevisionInDBDialog extends Dialog<DBCommitInfo>
 {
-    private Text searchText;
-    private TableViewer resultTable;
-    TableViewer revisionTable;
-    Button btnLatest;
+    private CheckBox btnLatest;
+    private TextField searchText;
+    private TableView<String> resultTable;
+    private TableView<DBCommitInfo> revisionTable;
     private final DBFileInfo file;
-    Map<String, DBBranchHistory> revisions;
-    private DBCommitInfo selectedCommit;
+    private Map<String, DBBranchHistory> revisions;
 
     public SelectRevisionInDBDialog(final DBFileInfo file)
     {
         super();
         this.file = file;
-    }
 
-    @Override
-    public void create()
-    {
-        super.create();
         setTitle(Messages.SelectRevisionInDBDialog_Title);
-        setMessage(String.format(Messages.SelectRevisionInDBDialog_Message,
+        setHeaderText(String.format(Messages.SelectRevisionInDBDialog_Message,
                 this.file.getFileName()));
-        getButton(IDialogConstants.OK_ID).setEnabled(false);
-    }
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK,
+                ButtonType.CANCEL);
+        getDialogPane().lookupButton(ButtonType.OK).setDisable(true);
 
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        final Composite area = (Composite) super.createDialogArea(parent);
-        final Composite container = new Composite(area, SWT.NONE);
-        container.setLayoutData(new GridData(
-                GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL));
-        final GridLayout layout = new GridLayout();
-        layout.numColumns = 2;
-        layout.makeColumnsEqualWidth = true;
-        container.setLayout(layout);
+        final var layout = new GridPane();
+        layout.setHgap(10);
+        layout.setVgap(10);
+        layout.setPadding(new Insets(10, 10, 10, 10));
 
-        final Composite topRow = new Composite(container, SWT.NONE);
-        final GridData gridDataTop = new GridData();
-        gridDataTop.horizontalAlignment = GridData.FILL;
-        gridDataTop.grabExcessHorizontalSpace = true;
-        gridDataTop.horizontalSpan = 2;
-        topRow.setLayoutData(gridDataTop);
-        final GridLayout layoutTop = new GridLayout();
-        layoutTop.numColumns = 3;
-        topRow.setLayout(layoutTop);
+        final var topRow = new HBox();
+        layout.add(topRow, 0, 0, 2, 1);
+        topRow.getChildren()
+                .add(new Label(Messages.SelectRevisionInDBDialog_SearchLabel));
 
-        final Label lbl = new Label(topRow, SWT.LEFT);
-        lbl.setText(Messages.SelectRevisionInDBDialog_SearchLabel);
-
-        this.searchText = new Text(topRow, SWT.SINGLE);
+        this.searchText = new TextField();
+        topRow.getChildren().add(this.searchText);
         this.searchText.setText("%"); //$NON-NLS-1$
-        this.searchText.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+        HBox.setHgrow(this.searchText, Priority.SOMETIMES);
 
-        final Button searchButton = new Button(topRow, SWT.PUSH);
+        final var searchButton = new Button();
+        topRow.getChildren().add(searchButton);
         searchButton.setText(Messages.SelectRevisionInDBDialog_SearchButton);
-        searchButton.addSelectionListener(new SelectionAdapter()
-        {
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                search();
-            }
-        });
+        searchButton.setOnAction((ev) -> search());
 
-        final Table table = new Table(container,
-                SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL);
-        table.setHeaderVisible(true);
-        table.setLinesVisible(true);
-        table.setEnabled(false);
-        final GridData gridData = new GridData();
-        gridData.horizontalAlignment = GridData.FILL;
-        gridData.verticalSpan = 2;
-        gridData.verticalAlignment = GridData.FILL;
-        gridData.grabExcessVerticalSpace = true;
-        table.setLayoutData(gridData);
+        this.resultTable = new TableView<>();
+        layout.add(this.resultTable, 0, 1, 1, 2);
 
-        this.resultTable = new TableViewer(table);
-        final TableViewerColumn col1 = new TableViewerColumn(this.resultTable,
-                SWT.LEFT);
-        col1.getColumn()
-                .setText(Messages.SelectRevisionInDBDialog_BranchColumn);
-        col1.getColumn().setWidth(250);
-        col1.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return (String) element;
-            }
+        final var col1 = new TableColumn<String, String>(
+                Messages.SelectRevisionInDBDialog_BranchColumn);
+        col1.setPrefWidth(250);
+        col1.setCellValueFactory(
+                rev -> new SimpleStringProperty(rev.getValue()));
+        this.resultTable.getColumns().add(col1);
 
-        });
-
-        this.resultTable.setContentProvider(new IStructuredContentProvider()
-        {
-
-            @Override
-            public void dispose()
-            {
-                // nothing to do, here
-            }
-
-            @SuppressWarnings("unchecked")
-            @Override
-            public Object[] getElements(Object inputElement)
-            {
-                return ((Map<String, DBBranchHistory>) inputElement).keySet()
-                        .toArray();
-            }
-
-            @Override
-            public void inputChanged(Viewer viewer, Object oldInput,
-                    Object newInput)
-            {
-                // nothing to do, here
-            }
-        });
-
-        this.resultTable
-                .addSelectionChangedListener(new ISelectionChangedListener()
-                {
-
-                    @Override
-                    public void selectionChanged(SelectionChangedEvent event)
+        this.resultTable.getSelectionModel().selectedItemProperty()
+                .addListener((nd) -> {
+                    if (null == nd)
                     {
-                        final IStructuredSelection sel = (IStructuredSelection) event
-                                .getSelection();
-                        if (sel.isEmpty())
-                        {
-                            return;
-                        }
-                        final String entry = (String) sel.getFirstElement();
-                        SelectRevisionInDBDialog.this.revisionTable.setInput(
-                                SelectRevisionInDBDialog.this.revisions
-                                        .get(entry).getCommits());
-                        SelectRevisionInDBDialog.this.revisionTable
-                                .setSelection(
-                                        new StructuredSelection(
-                                                SelectRevisionInDBDialog.this.revisionTable
-                                                        .getElementAt(0)),
-                                        true);
+                        return;
                     }
+                    final var item = this.resultTable.getSelectionModel()
+                            .getSelectedItem();
+                    final var commits = SelectRevisionInDBDialog.this.revisions
+                            .get(item);
+                    System.out.println("selected");
+                    System.out.println(item);
+                    System.out.println(commits.getCommits().size());
+                    SelectRevisionInDBDialog.this.revisionTable
+                            .setItems(FXCollections
+                                    .observableArrayList(commits.getCommits()));
+                    SelectRevisionInDBDialog.this.revisionTable
+                            .getSelectionModel().select(0);
                 });
+        this.resultTable.setItems(null);
 
-        this.resultTable.setInput(null);
+        this.btnLatest = new CheckBox(
+                Messages.SelectRevisionInDBDialog_LatestButton);
+        layout.add(this.btnLatest, 1, 1);
+        this.btnLatest.setDisable(true);
+        this.btnLatest.selectedProperty()
+                .addListener((obs, oldval,
+                        newval) -> SelectRevisionInDBDialog.this.revisionTable
+                                .setDisable(newval));
 
-        this.btnLatest = new Button(container, SWT.CHECK);
-        this.btnLatest.setText(Messages.SelectRevisionInDBDialog_LatestButton);
-        this.btnLatest.setEnabled(false);
-        this.btnLatest.addSelectionListener(new SelectionListener()
-        {
+        this.revisionTable = new TableView<>();
+        layout.add(this.revisionTable, 1, 2);
+        this.revisionTable.setPrefHeight(100);
+        // ColumnViewerToolTipSupport.enableFor(this.revisionTable);
+        final var colR1 = new TableColumn<DBCommitInfo, Number>(
+                Messages.SelectRevisionInDBDialog_CommitIdColumn);
+        this.revisionTable.getColumns().add(colR1);
+        colR1.setPrefWidth(100);
+        colR1.setCellValueFactory(
+                ci -> new SimpleLongProperty(ci.getValue().getId()));
+        // @Override
+        // public String getToolTipText(Object element)
+        // {
+        // return ((DBCommitInfo) element).getComment();
+        // }
+        final var colR2 = new TableColumn<DBCommitInfo, String>(
+                Messages.SelectRevisionInDBDialog_DateColumn);
+        this.revisionTable.getColumns().add(colR2);
+        colR2.setPrefWidth(150);
+        colR2.setCellValueFactory(ci -> new SimpleStringProperty(
+                ci.getValue().getTimestamp().toString()));
+        // @Override
+        // public String getToolTipText(Object element)
+        // {
+        // return ((DBCommitInfo) element).getComment();
+        // }
 
-            @Override
-            public void widgetDefaultSelected(SelectionEvent e)
-            {
-                // nothing to do, here
-            }
-
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                final boolean latest = SelectRevisionInDBDialog.this.btnLatest
-                        .getSelection();
-                SelectRevisionInDBDialog.this.revisionTable.getTable()
-                        .setEnabled(!latest);
-            }
-        });
-
-        final Table tableR = new Table(container,
-                SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL);
-        tableR.setHeaderVisible(true);
-        tableR.setLinesVisible(true);
-        tableR.setEnabled(false);
-        final GridData gridDataR = new GridData();
-        gridDataR.horizontalAlignment = GridData.FILL;
-        gridDataR.verticalAlignment = GridData.FILL;
-        gridDataR.grabExcessVerticalSpace = true;
-        gridDataR.heightHint = 100;
-        tableR.setLayoutData(gridDataR);
-
-        this.revisionTable = new TableViewer(tableR);
-        ColumnViewerToolTipSupport.enableFor(this.revisionTable);
-        final TableViewerColumn colR1 = new TableViewerColumn(
-                this.revisionTable, SWT.LEFT);
-        colR1.getColumn()
-                .setText(Messages.SelectRevisionInDBDialog_CommitIdColumn);
-        colR1.getColumn().setWidth(100);
-        colR1.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return Long.toString(((DBCommitInfo) element).getId());
-            }
-
-            @Override
-            public String getToolTipText(Object element)
-            {
-                return ((DBCommitInfo) element).getComment();
-            }
-
-        });
-        final TableViewerColumn colR2 = new TableViewerColumn(
-                this.revisionTable, SWT.LEFT);
-        colR2.getColumn().setText(Messages.SelectRevisionInDBDialog_DateColumn);
-        colR2.getColumn().setWidth(150);
-        colR2.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((DBCommitInfo) element).getTimestamp().toString();
-            }
-
-            @Override
-            public String getToolTipText(Object element)
-            {
-                return ((DBCommitInfo) element).getComment();
-            }
-        });
-
-        this.revisionTable.setContentProvider(new IStructuredContentProvider()
-        {
-
-            @Override
-            public void dispose()
-            {
-                // nothing to do, here
-            }
-
-            @SuppressWarnings("unchecked")
-            @Override
-            public Object[] getElements(Object inputElement)
-            {
-                return ((List<DBCommitInfo>) inputElement).toArray();
-            }
-
-            @Override
-            public void inputChanged(Viewer viewer, Object oldInput,
-                    Object newInput)
-            {
-                // nothing to do, here
-            }
-        });
-
-        area.pack();
-        container.pack();
-        return area;
+        getDialogPane().setContent(layout);
+        setResultConverter(this::buttonPressed);
     }
 
-    public DBCommitInfo getSelectedCommit()
+    protected DBCommitInfo buttonPressed(ButtonType button)
     {
-        return this.selectedCommit;
-    }
-
-    @Override
-    protected void okPressed()
-    {
-        if (this.btnLatest.getSelection())
+        if (button != ButtonType.OK)
         {
-            @SuppressWarnings("unchecked")
-            final List<DBCommitInfo> commits = (List<DBCommitInfo>) this.revisionTable
-                    .getInput();
-            this.selectedCommit = commits.get(0);
+            return null;
+        }
+        if (this.btnLatest.isSelected())
+        {
+            return this.revisionTable.getItems().get(0);
         }
         else
         {
-            final IStructuredSelection sel = (IStructuredSelection) this.revisionTable
-                    .getSelection();
-            this.selectedCommit = (DBCommitInfo) sel.getFirstElement();
+            return this.revisionTable.getSelectionModel().getSelectedItem();
         }
-        super.okPressed();
     }
 
     void search()
@@ -322,29 +162,29 @@ public class SelectRevisionInDBDialog extends Dialog<DBCommitInfo>
             }
             this.revisions = reader.getRevisions(this.file, pattern);
             final boolean ok = !this.revisions.isEmpty();
-            this.btnLatest.setEnabled(ok);
-            this.revisionTable.getTable().setEnabled(false);
-            this.resultTable.getTable().setEnabled(ok);
-            getButton(IDialogConstants.OK_ID).setEnabled(ok);
+            this.btnLatest.setDisable(!ok);
+            this.revisionTable.setDisable(true);
+            this.resultTable.setDisable(!ok);
+            getDialogPane().lookupButton(ButtonType.OK).setDisable(!ok);
             if (ok)
             {
-                this.resultTable.setInput(this.revisions);
-                this.resultTable.setSelection(new StructuredSelection(
-                        this.resultTable.getElementAt(0)), true);
-                this.btnLatest.setSelection(true);
-                setErrorMessage(null);
+                this.resultTable.setItems(FXCollections
+                        .observableArrayList(this.revisions.keySet()));
+                this.resultTable.getSelectionModel().select(0);
+                this.btnLatest.setSelected(true);
+                // setErrorMessage(null);
             }
             else
             {
-                this.resultTable.setInput(null);
-                this.revisionTable.setInput(null);
-                setErrorMessage(
-                        Messages.SelectRevisionInDBDialog_NoResultsError);
+                this.resultTable.setItems(null);
+                this.revisionTable.setItems(null);
+                // setErrorMessage(
+                // Messages.SelectRevisionInDBDialog_NoResultsError);
             }
         }
         catch (final Exception e)
         {
-            setErrorMessage(e.getMessage());
+            // setErrorMessage(e.getMessage());
         }
     }
 
