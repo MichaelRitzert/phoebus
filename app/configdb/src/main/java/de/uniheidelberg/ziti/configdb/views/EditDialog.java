@@ -1,12 +1,27 @@
 package de.uniheidelberg.ziti.configdb.views;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Alert.AlertType;
+import javafx.stage.FileChooser;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.GridPane;
 
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
@@ -15,7 +30,6 @@ import de.uniheidelberg.ziti.configdb.models.CombinedValues;
 import de.uniheidelberg.ziti.configdb.models.LeafData;
 import de.uniheidelberg.ziti.configdb.models.NodeData;
 import de.uniheidelberg.ziti.configdb.models.NodeHistoryEntry;
-import javafx.scene.control.Dialog;
 
 public class EditDialog extends Dialog<Boolean>
 {
@@ -34,373 +48,278 @@ public class EditDialog extends Dialog<Boolean>
     }
 
     CombinedValues oldValues;
-    TableViewer valueTable;
-    Action deleteLeafAction;
-    Action editLeafAction;
-    Action historyAction;
-    Action loadCDataAction;
-    Action saveCDataAction;
+    TableView<Entry> valueTable;
+    MenuItem deleteLeafAction;
+    MenuItem editLeafAction;
+    MenuItem historyAction;
+    MenuItem loadCDataAction;
+    MenuItem saveCDataAction;
 
     public EditDialog(CombinedValues oldValue)
     {
         super();
+
+        getDialogPane().getButtonTypes().addAll(ButtonType.CLOSE);
+
         this.oldValues = oldValue;
 
-        this.historyAction = new Action("History...")
-        {
-            @Override
-            public void run()
+        this.historyAction = new MenuItem("History...");
+        this.historyAction.setOnAction((ev) -> {
+            try
             {
-                try
+                final var e = EditDialog.this.valueTable.getSelectionModel()
+                        .getSelectedItem();
+                if (null == e)
                 {
-                    final IStructuredSelection sel = (IStructuredSelection) EditDialog.this.valueTable
-                            .getSelection();
-                    if (sel.isEmpty())
-                    {
-                        return;
-                    }
-                    final Entry e = (Entry) sel.getFirstElement();
-                    // when the data has been changed, look at the last entry
-                    // into the DB.
-                    final Optional<Long> leafId = e.leaf.isDirty()
-                            ? e.leaf.getPredecessor() : e.leaf.getId();
-                    if (!leafId.isPresent())
-                    {
-                        MessageDialog.openError(getShell(),
-                                "Cannot display history",
-                                "Leaf has not been committed, yet.");
-                        return;
-                    }
-                    try (DBReader dbr = new DBReader())
-                    {
-                        final List<NodeHistoryEntry> history = dbr
-                                .getLeafHistory(leafId.get());
-                        final HistoryDialog dlg = new HistoryDialog(getShell(),
-                                e.leaf.getNodePathAndName(), history);
-                        dlg.open();
-                    }
+                    return;
                 }
-                catch (final Exception e)
+                // when the data has been changed, look at the last entry
+                // into the DB.
+                final Optional<Long> leafId = e.leaf.isDirty()
+                        ? e.leaf.getPredecessor()
+                        : e.leaf.getId();
+                if (!leafId.isPresent())
                 {
-                    // TODO Auto-generated catch block
-                    e.printStackTrace();
+                    final var dlg = new Alert(AlertType.ERROR);
+                    dlg.setHeaderText("Cannot display history");
+                    dlg.setContentText("Leaf has not been committed, yet.");
+                    dlg.showAndWait();
+                    return;
+                }
+                try (final var dbr = new DBReader())
+                {
+                    final List<NodeHistoryEntry> history = dbr
+                            .getLeafHistory(leafId.get());
+                    final HistoryDialog dlg = new HistoryDialog(
+                            e.leaf.getNodePathAndName(), history);
+                    dlg.showAndWait();
                 }
             }
-        };
-        this.historyAction.setEnabled(false);
-
-        this.loadCDataAction = new Action("Load CDATA...")
-        {
-            @Override
-            public void run()
+            catch (final Exception e)
             {
-                final FileDialog fd = new FileDialog(getShell());
-                fd.setText("Select CDATA content");
-                /*
-                 * fd.setFilterExtensions(new String[] { "*.xml" });
-                 * //$NON-NLS-1$ fd.setFilterNames(new String[] {
-                 * Messages.ConfigDBView_XMLfiles });
-                 */
-                final String pathToFile = fd.open();
-                if (null == pathToFile)
-                {
-                    return;
-                }
-
-                final IStructuredSelection sel = (IStructuredSelection) EditDialog.this.valueTable
-                        .getSelection();
-                if (sel.isEmpty())
-                {
-                    return;
-                }
-                final Entry e = (Entry) sel.getFirstElement();
-                final Path path = Paths.get(pathToFile);
-                if (!(e.leaf instanceof CDataLeafData))
-                {
-                    return;
-                }
-                final CDataLeafData leaf = (CDataLeafData) e.leaf;
-                try
-                {
-                    final byte[] data = Files.readAllBytes(path);
-                    leaf.set(data);
-                }
-                catch (final Exception e1)
-                {
-                    // TODO Auto-generated catch block
-                    e1.printStackTrace();
-                }
-
+                // TODO Auto-generated catch block
+                e.printStackTrace();
             }
-        };
+        });
+        this.historyAction.setDisable(true);
 
-        this.saveCDataAction = new Action("Save CDATA...")
-        {
-            @Override
-            public void run()
+        this.loadCDataAction = new MenuItem("Load CDATA...");
+        this.loadCDataAction.setOnAction((ev) -> {
+            final var fd = new FileChooser();
+            fd.setTitle("Select CDATA content");
+            fd.getExtensionFilters().addAll(new FileChooser.ExtensionFilter(
+                    Messages.ConfigDBView_XMLfiles, "*.xml"));
+
+            final File pathToFile = fd.showOpenDialog(null /* TODO */);
+            if (null == pathToFile)
             {
-                final FileDialog fd = new FileDialog(getShell(), SWT.SAVE);
-                fd.setText("Select CDATA output file");
-                final String pathToFile = fd.open();
-                if (null == pathToFile)
-                {
-                    return;
-                }
-                final IStructuredSelection sel = (IStructuredSelection) EditDialog.this.valueTable
-                        .getSelection();
-                if (sel.isEmpty())
-                {
-                    return;
-                }
-                final Entry e = (Entry) sel.getFirstElement();
-                if (!(e.leaf instanceof CDataLeafData))
-                {
-                    return;
-                }
-                final CDataLeafData leaf = (CDataLeafData) e.leaf;
-                final Path path = Paths.get(pathToFile);
-                try
-                {
-                    Files.write(path, leaf.get());
-                }
-                catch (final Exception e1)
-                {
-                    // TODO Auto-generated catch block
-                    e1.printStackTrace();
-                }
+                return;
             }
-        };
 
-        this.editLeafAction = new Action("Edit...")
-        {
-            @Override
-            public void run()
+            final var e = EditDialog.this.valueTable.getSelectionModel()
+                    .getSelectedItem();
+            if (null == e)
             {
-                final IStructuredSelection sel = (IStructuredSelection) EditDialog.this.valueTable
-                        .getSelection();
-                if (sel.isEmpty())
-                {
-                    return;
-                }
-                final Entry e = (Entry) sel.getFirstElement();
-
-                final EditLeafDialog dlg = new EditLeafDialog(getShell(),
-                        e.leaf, false);
-                if (dlg.open() != Window.OK)
-                {
-                    return;
-                }
-
-                final LeafData newNode = dlg.getNewNode();
-                e.leaf.getParent().replaceChild(e.leaf, newNode);
-                EditDialog.this.oldValues.replaceNode(e.leaf, newNode);
-                e.leaf = newNode;
-                EditDialog.this.valueTable.refresh(e);
+                return;
             }
-        };
-        this.editLeafAction.setEnabled(false);
-
-        this.deleteLeafAction = new Action("Delete")
-        {
-            @Override
-            public void run()
+            final Path path = Paths.get(pathToFile.getAbsolutePath());
+            if (!(e.leaf instanceof CDataLeafData))
             {
-                final IStructuredSelection sel = (IStructuredSelection) EditDialog.this.valueTable
-                        .getSelection();
-                if (sel.isEmpty())
-                {
-                    return;
-                }
-                final Entry e = (Entry) sel.getFirstElement();
-                final LeafData nd = e.leaf;
-                final NodeData parent = nd.getParent();
-                parent.removeChild(nd);
-                EditDialog.this.oldValues.removeNode(nd);
-                EditDialog.this.valueTable.refresh();
+                return;
             }
-        };
-        this.deleteLeafAction.setEnabled(false);
-    }
+            final CDataLeafData leaf = (CDataLeafData) e.leaf;
+            try
+            {
+                final byte[] data = Files.readAllBytes(path);
+                leaf.set(data);
+            }
+            catch (final Exception e1)
+            {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
 
-    @Override
-    public void create()
-    {
-        super.create();
+        });
+
+        this.saveCDataAction = new MenuItem("Save CDATA...");
+        this.saveCDataAction.setOnAction((ev) -> {
+            final var fd = new FileChooser();
+            fd.setTitle("Select CDATA output file");
+            fd.getExtensionFilters().addAll(new FileChooser.ExtensionFilter(
+                    Messages.ConfigDBView_XMLfiles, "*.xml"));
+
+            final File pathToFile = fd.showSaveDialog(null); // TODO: set parent
+            if (null == pathToFile)
+            {
+                return;
+            }
+            final var e = EditDialog.this.valueTable.getSelectionModel()
+                    .getSelectedItem();
+            if (null == e)
+            {
+                return;
+            }
+            if (!(e.leaf instanceof CDataLeafData))
+            {
+                return;
+            }
+            final CDataLeafData leaf = (CDataLeafData) e.leaf;
+            final Path path = Paths.get(pathToFile.getAbsolutePath());
+            try
+            {
+                Files.write(path, leaf.get());
+            }
+            catch (final Exception e1)
+            {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
+        });
+
+        this.editLeafAction = new MenuItem("Edit...");
+        this.editLeafAction.setOnAction((ev) -> {
+            final var e = EditDialog.this.valueTable.getSelectionModel()
+                    .getSelectedItem();
+            if (null == e)
+            {
+                return;
+            }
+
+            final EditLeafDialog dlg = new EditLeafDialog(e.leaf, false);
+            if (dlg.showAndWait() == null /* TODO */)
+            {
+                return;
+            }
+
+            final LeafData newNode = dlg.getNewNode();
+            e.leaf.getParent().replaceChild(e.leaf, newNode);
+            EditDialog.this.oldValues.replaceNode(e.leaf, newNode);
+            e.leaf = newNode;
+            EditDialog.this.valueTable.refresh();
+        });
+        this.editLeafAction.setDisable(true);
+
+        this.deleteLeafAction = new MenuItem("Delete");
+        this.deleteLeafAction.setOnAction((ev) -> {
+            final var e = EditDialog.this.valueTable.getSelectionModel()
+                    .getSelectedItem();
+            if (null == e)
+            {
+                return;
+            }
+            final LeafData nd = e.leaf;
+            final NodeData parent = nd.getParent();
+            parent.removeChild(nd);
+            EditDialog.this.oldValues.removeNode(nd);
+            EditDialog.this.valueTable.refresh();
+        });
+        this.deleteLeafAction.setDisable(true);
+
         setTitle(Messages.EditDialog_Title);
-        setMessage(String.format(Messages.EditDialog_Message,
+        setHeaderText(String.format(Messages.EditDialog_Message,
                 this.oldValues.key, this.oldValues.root.getNodePathAndName()));
-    }
 
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        final Composite area = (Composite) super.createDialogArea(parent);
-        area.setLayout(new GridLayout());
+        final var layout = new GridPane();
+        getDialogPane().setContent(layout);
 
-        final Table table = new Table(area,
-                SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL);
-        this.valueTable = new TableViewer(table);
-        table.setHeaderVisible(true);
-        table.setLinesVisible(true);
-        table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-        area.pack();
+        this.valueTable = new TableView<>();
+        layout.add(this.valueTable, 0, 0);
 
-        final TableViewerColumn col1 = new TableViewerColumn(this.valueTable,
-                SWT.LEFT);
-        col1.getColumn().setText(Messages.ConfigDBView_ColumnName);
-        col1.getColumn().setWidth(400);
-        col1.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public Font getFont(Object element)
+        final var col1 = new TableColumn<Entry, String>(
+                Messages.ConfigDBView_ColumnName);
+        this.valueTable.getColumns().add(col1);
+        col1.setPrefWidth(400);
+        col1.setCellValueFactory(
+                (e) -> new SimpleStringProperty(e.getValue().text));
+        // @Override
+        // public Font getFont(Object element)
+        // {
+        // if (!((Entry) element).leaf.isDirty())
+        // {
+        // return null;
+        // }
+        // return JFaceResources.getFontRegistry()
+        // .getItalic(JFaceResources.DEFAULT_FONT);
+        // }
+
+        final var col2 = new TableColumn<Entry, String>(
+                Messages.ConfigDBView_ColumnType);
+        this.valueTable.getColumns().add(col2);
+        col2.setPrefWidth(80);
+        col2.setCellValueFactory(
+                (e) -> new SimpleStringProperty(e.getValue().leaf.type()));
+
+        final var col3 = new TableColumn<Entry, String>(
+                Messages.ConfigDBView_ColumnValue);
+        this.valueTable.getColumns().add(col3);
+        col3.setPrefWidth(100);
+        col3.setCellValueFactory(
+                (e) -> new SimpleStringProperty(e.getValue().leaf.toString()));
+        // col3.setEditingSupport(new LeafEditingSupport(this.valueTable));
+
+        final var col4 = new TableColumn<Entry, String>(
+                Messages.ConfigDBView_ColumnUnit);
+        this.valueTable.getColumns().add(col4);
+        col4.setPrefWidth(50);
+        col4.setCellValueFactory(
+                (e) -> new SimpleStringProperty(e.getValue().leaf.getUnit()));
+
+        this.valueTable.setItems(prepareData(this.oldValues));
+
+        // Set context menu on row, but use a binding to make it only show for
+        // non-empty rows:
+        final var contextMenu = new ContextMenu();
+        contextMenu.getItems().add(this.editLeafAction);
+        contextMenu.getItems().add(this.deleteLeafAction);
+        contextMenu.getItems().add(this.historyAction);
+        contextMenu.getItems().add(new SeparatorMenuItem());
+        contextMenu.getItems().add(this.loadCDataAction);
+        contextMenu.getItems().add(this.saveCDataAction);
+        this.valueTable.setContextMenu(contextMenu);
+
+        this.valueTable.setOnContextMenuRequested((ev) -> {
+            final var e = EditDialog.this.valueTable.getSelectionModel()
+                    .getSelectedItem();
+            if (null == e)
             {
-                if (!((Entry) element).leaf.isDirty())
-                {
-                    return null;
-                }
-                return JFaceResources.getFontRegistry()
-                        .getItalic(JFaceResources.DEFAULT_FONT);
-            }
-
-            @Override
-            public String getText(Object element)
-            {
-                return ((Entry) element).text;
-            }
-
-        });
-
-        final TableViewerColumn col2 = new TableViewerColumn(this.valueTable,
-                SWT.LEFT);
-        col2.getColumn().setText(Messages.ConfigDBView_ColumnType);
-        col2.getColumn().setWidth(80);
-        col2.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((Entry) element).leaf.type();
-            }
-
-        });
-
-        final TableViewerColumn col3 = new TableViewerColumn(this.valueTable,
-                SWT.LEFT);
-        col3.getColumn().setText(Messages.ConfigDBView_ColumnValue);
-        col3.getColumn().setWidth(100);
-        col3.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((Entry) element).leaf.toString();
-            }
-
-        });
-        col3.setEditingSupport(new LeafEditingSupport(this.valueTable));
-
-        final TableViewerColumn col4 = new TableViewerColumn(this.valueTable,
-                SWT.LEFT);
-        col4.getColumn().setText(Messages.ConfigDBView_ColumnUnit);
-        col4.getColumn().setWidth(50);
-        col4.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((Entry) element).leaf.getUnit();
-            }
-
-        });
-
-        this.valueTable.setContentProvider(new IStructuredContentProvider()
-        {
-
-            @Override
-            public void dispose()
-            {
-                // nothing to do, here
-
-            }
-
-            @Override
-            public Object[] getElements(Object inputElement)
-            {
-                final CombinedValues cv = (CombinedValues) inputElement;
-                final List<Object> ret = new ArrayList<>();
-                final String rootpath = cv.root.getNodePathAndName();
-                for (final Map.Entry<String, List<LeafData>> e : cv.all_entries
-                        .entrySet())
-                {
-                    for (final LeafData leaf : e.getValue())
-                    {
-                        final String path = leaf.getNodePathAndName();
-                        ret.add(new Entry(
-                                "..." + path.substring(rootpath.length()), //$NON-NLS-1$
-                                leaf));
-                    }
-                }
-                return ret.toArray();
-            }
-
-            @Override
-            public void inputChanged(Viewer viewer, Object oldInput,
-                    Object newInput)
-            {
-                // nothing to do, here
-
-            }
-        });
-
-        this.valueTable.setInput(this.oldValues);
-
-        final MenuManager menuManager = new MenuManager();
-        menuManager.addMenuListener((IMenuManager manager) -> {
-            // do not show if nothing is selected
-            final IStructuredSelection sel = (IStructuredSelection) this.valueTable
-                    .getSelection();
-            if (sel.isEmpty())
-            {
-                this.historyAction.setEnabled(false);
-                this.editLeafAction.setEnabled(false);
-                this.deleteLeafAction.setEnabled(false);
+                this.historyAction.setDisable(true);
+                this.editLeafAction.setDisable(true);
+                this.deleteLeafAction.setDisable(true);
             }
             else
             {
-                this.historyAction.setEnabled(true);
-                this.editLeafAction.setEnabled(true);
-                this.deleteLeafAction.setEnabled(true);
+                this.historyAction.setDisable(false);
+                this.editLeafAction.setDisable(false);
+                this.deleteLeafAction.setDisable(false);
             }
 
-            if (!sel.isEmpty() && ((Entry) sel
-                    .getFirstElement()).leaf instanceof CDataLeafData)
+            if ((null != e) && e.leaf instanceof CDataLeafData)
             {
-                this.loadCDataAction.setEnabled(true);
-                this.saveCDataAction.setEnabled(true);
+                this.loadCDataAction.setDisable(false);
+                this.saveCDataAction.setDisable(false);
             }
             else
             {
-                this.loadCDataAction.setEnabled(false);
-                this.saveCDataAction.setEnabled(false);
+                this.loadCDataAction.setDisable(true);
+                this.saveCDataAction.setDisable(true);
             }
         });
-        menuManager.add(this.editLeafAction);
-        menuManager.add(this.deleteLeafAction);
-        menuManager.add(this.historyAction);
-        menuManager.add(new Separator());
-        menuManager.add(this.loadCDataAction);
-        menuManager.add(this.saveCDataAction);
-        final Menu menu = menuManager
-                .createContextMenu(this.valueTable.getControl());
-        this.valueTable.getControl().setMenu(menu);
-
-        return area;
     }
 
-    @Override
-    protected void okPressed()
+    ObservableList<Entry> prepareData(CombinedValues cv)
     {
-        // newValue = txtNewValue.getText();
-        super.okPressed();
+        final List<Entry> ret = new ArrayList<>();
+        final String rootpath = cv.root.getNodePathAndName();
+        for (final var e : cv.all_entries.entrySet())
+        {
+            for (final LeafData leaf : e.getValue())
+            {
+                final String path = leaf.getNodePathAndName();
+                ret.add(new Entry("..." + path.substring(rootpath.length()), //$NON-NLS-1$
+                        leaf));
+            }
+        }
+        return FXCollections.observableArrayList(ret);
     }
+
 }

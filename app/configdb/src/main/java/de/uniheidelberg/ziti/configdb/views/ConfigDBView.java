@@ -41,6 +41,8 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -860,6 +862,28 @@ public class ConfigDBView implements AppInstance
         });
         this.valueTable.getColumns().add(col5);
 
+        this.valueTable.setOnMouseClicked((ev) -> {
+            if ((ev.getButton() != MouseButton.PRIMARY)
+                    || (ev.getClickCount() != 2)
+                    || (ev.getEventType() != MouseEvent.MOUSE_CLICKED))
+            {
+                return;
+            }
+            final var item = this.valueTable.getSelectionModel()
+                    .getSelectedItem();
+            if (null == item)
+            {
+                return;
+            }
+
+            final var dlg = new EditDialog(item);
+            dlg.showAndWait();
+            // (CombinedValues) sel.getFirstElement());
+            // edit.create();
+            // if (edit.open() == Window.OK)
+            // {
+            // ConfigDBView.this.valueTable.refresh();
+        });
         // final TableViewerColumn col1 = new TableViewerColumn(this.valueTable,
         // SWT.LEFT);
         // col1.setLabelProvider(new ColumnLabelProvider()
