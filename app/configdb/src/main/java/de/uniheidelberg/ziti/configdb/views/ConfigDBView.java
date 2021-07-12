@@ -1,7 +1,5 @@
 package de.uniheidelberg.ziti.configdb.views;
 
-import java.io.File;
-
 /**
  * This is the a program developed by ZITI Uni-Heidelberg.
  * It is a Configuration DB for usage with XML-files.
@@ -14,6 +12,7 @@ import java.io.File;
  *
  */
 
+import java.io.File;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
