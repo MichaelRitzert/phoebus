@@ -139,6 +139,7 @@ public class ConfigDBView implements AppInstance
 
         final var hbox = new HBox(); // TODO: was SashForm
         vbox.getChildren().add(hbox);
+        VBox.setVgrow(hbox, Priority.ALWAYS);
         this.treeViewer = new TreeTableView<>();
         hbox.getChildren().add(this.treeViewer);
         HBox.setHgrow(this.treeViewer, Priority.ALWAYS);
