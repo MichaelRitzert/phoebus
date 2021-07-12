@@ -33,6 +33,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -41,6 +42,7 @@ import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
@@ -106,8 +108,8 @@ public class ConfigDBView implements AppInstance
 
     TreeTableView<NodeData> treeViewer;
     private Menu tableContextMenuManager;
-
     private Menu treeContextMenuManager;
+    private Menu mainMenu;
 
     public ConfigDBView(final AppDescriptor app)
     {
@@ -127,7 +129,16 @@ public class ConfigDBView implements AppInstance
             e.printStackTrace();
         }
 
+        createActions(null /* TODO */);
+        createMenu();
+
+        final var vbox = new VBox();
+        final var menuBar = new MenuBar();
+        vbox.getChildren().add(menuBar);
+        menuBar.getMenus().add(this.mainMenu);
+
         final var hbox = new HBox(); // TODO: was SashForm
+        vbox.getChildren().add(hbox);
         this.treeViewer = new TreeTableView<>();
         hbox.getChildren().add(this.treeViewer);
         HBox.setHgrow(this.treeViewer, Priority.ALWAYS);
@@ -140,8 +151,6 @@ public class ConfigDBView implements AppInstance
 
         createTreeInitialSetup();
         createTableInitialSetup();
-        createActions(null /* TODO */);
-        createMenu();
         createSelectionChangedListener();
 
         final ConfigurationTree d = LoadedConfiguration.getInstance()
@@ -155,16 +164,12 @@ public class ConfigDBView implements AppInstance
             this.cmdMergeCommit.setDisable(false);
         }
 
-        var tab = new DockItem(this, hbox);
+        var tab = new DockItem(this, vbox);
         tab.addCloseCheck(() -> {
             INSTANCE = null;
             return CompletableFuture.completedFuture(true);
         });
         DockPane.getActiveDockPane().addTab(tab);
-        /*
-         * ConfigDBView.this.treeViewer.setRoot(new TreeNodeData(
-         * LoadedConfiguration.getInstance().getCurrentTree().rootNode()));
-         */
     }
 
     /**
@@ -697,22 +702,22 @@ public class ConfigDBView implements AppInstance
     public void createMenu()
     {
         /* main menu */
-        final Menu mgr = new Menu();
-        mgr.getItems().add(this.cmdNewFile);
+        mainMenu = new Menu("File");
+        mainMenu.getItems().add(this.cmdNewFile);
         // mgr.getItems().add(new Separator());
-        mgr.getItems().add(this.cmdOpenXML);
-        mgr.getItems().add(this.cmdOpenDB);
+        mainMenu.getItems().add(this.cmdOpenXML);
+        mainMenu.getItems().add(this.cmdOpenDB);
         // mgr.getItems().add(new Separator());
-        mgr.getItems().add(this.cmdSaveXML);
-        mgr.getItems().add(this.cmdSaveDB);
+        mainMenu.getItems().add(this.cmdSaveXML);
+        mainMenu.getItems().add(this.cmdSaveDB);
         // mgr.getItems().add(new Separator());
-        mgr.getItems().add(this.cmdShowChanges);
-        mgr.getItems().add(this.cmdCompareTrees);
+        mainMenu.getItems().add(this.cmdShowChanges);
+        mainMenu.getItems().add(this.cmdCompareTrees);
         // mgr.getItems().add(new Separator());
-        mgr.getItems().add(this.cmdValidate);
-        mgr.getItems().add(this.cmdInfo);
-        mgr.getItems().add(this.cmdMergeCommit);
-        mgr.getItems().add(this.cmdConvertASICData);
+        mainMenu.getItems().add(this.cmdValidate);
+        mainMenu.getItems().add(this.cmdInfo);
+        mainMenu.getItems().add(this.cmdMergeCommit);
+        mainMenu.getItems().add(this.cmdConvertASICData);
 
         /* context menu */
         this.treeContextMenuManager = new Menu();
