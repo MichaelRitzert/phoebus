@@ -79,10 +79,10 @@ public class ConfigurationTree
             }
         }
 
-        for (var nd : root.getChildren())
+        for (var nd : root)
         {
             final LeafData childresult = findLeafByPVNameRecursive(remaining,
-                    nd.getValue());
+                    nd);
             if (null != childresult)
             {
                 return childresult;
