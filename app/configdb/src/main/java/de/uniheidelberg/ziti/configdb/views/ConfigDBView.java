@@ -990,9 +990,6 @@ public class ConfigDBView implements AppInstance
 
     private void createTreeInitialSetup()
     {
-        // tree.setHeaderVisible(true);
-        // tree.setLinesVisible(true);
-
         final var col1 = new TreeTableColumn<NodeData, Pair<NodeData, Integer>>(
                 Messages.ConfigDBView_ColumnName);
         col1.setMinWidth(250);
