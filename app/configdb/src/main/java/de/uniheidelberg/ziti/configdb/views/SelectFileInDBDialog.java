@@ -36,15 +36,13 @@ public class SelectFileInDBDialog extends Dialog<DBFileInfo>
         final var layout = new GridPane();
         layout.setHgap(10);
         layout.setVgap(10);
-        layout.setPadding(new Insets(20, 150, 10, 10));
+        layout.setPadding(new Insets(10, 10, 10, 10));
 
         layout.add(new Label(Messages.SelectFileInDBDialog_SearchLabel), 0, 0);
 
         this.searchText = new TextField();
         layout.add(this.searchText, 1, 0);
         this.searchText.setText("%"); //$NON-NLS-1$
-        // this.searchText.setLayoutData(new
-        // GridData(GridData.FILL_HORIZONTAL));
 
         final Button searchButton = new Button();
         layout.add(searchButton, 2, 0);
