@@ -264,6 +264,9 @@ public class EditDialog extends Dialog<Boolean>
         col4.setCellValueFactory(
                 (e) -> new SimpleStringProperty(e.getValue().leaf.getUnit()));
 
+        this.valueTable
+                .setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
         this.valueTable.setItems(prepareData(this.oldValues));
 
         // Set context menu on row, but use a binding to make it only show for

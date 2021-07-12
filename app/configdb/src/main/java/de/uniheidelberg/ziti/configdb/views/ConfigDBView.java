@@ -862,6 +862,8 @@ public class ConfigDBView implements AppInstance
         });
         this.valueTable.getColumns().add(col5);
 
+        this.valueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
         this.valueTable.setOnMouseClicked((ev) -> {
             if ((ev.getButton() != MouseButton.PRIMARY)
                     || (ev.getClickCount() != 2)
@@ -1056,6 +1058,9 @@ public class ConfigDBView implements AppInstance
                     val.getValue().getValue().getAttributeString());
         });
         this.treeViewer.getColumns().add(col2);
+
+        this.treeViewer
+                .setColumnResizePolicy(TreeTableView.CONSTRAINED_RESIZE_POLICY);
     }
 
     /**

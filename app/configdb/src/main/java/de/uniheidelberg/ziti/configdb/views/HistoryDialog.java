@@ -63,6 +63,8 @@ public class HistoryDialog extends Alert
         col3.setCellValueFactory(
                 nh -> new SimpleStringProperty(nh.getValue().commitComment));
 
+        this.tableViewer.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
         this.tableViewer.setItems(FXCollections.observableArrayList(this.data));
     }
 }
