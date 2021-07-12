@@ -25,9 +25,10 @@ import org.phoebus.framework.spi.AppInstance;
 import org.phoebus.ui.docking.DockItem;
 import org.phoebus.ui.docking.DockPane;
 
-import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
@@ -45,6 +46,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
+import javafx.util.Pair;
 
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
@@ -833,6 +835,7 @@ public class ConfigDBView implements AppInstance
                     ? cv.getValue().value.toString()
                     : "<...>"); //$NON-NLS-1$
         });
+        col4.setStyle("-fx-alignment: CENTER-RIGHT;");
         this.valueTable.getColumns().add(col4);
 
         var col5 = new TableColumn<CombinedValues, String>(
@@ -960,25 +963,16 @@ public class ConfigDBView implements AppInstance
         // });
     }
 
-    // private Node createGroupLabel(final NodeData nd) {
-    // final var hbox = new HBox();
-    // final var contribution = new Text(nd.getPVNameContribution());
-    // contribution.setFill(Color.web("fabbff"));
-    //
-    // final var name = new Text(nd.getName());
-    // contribution.setFill(Color.web("000000"));
-
-    private Node createGroupLabel(final String nd)
+    private Node createGroupLabel(final Pair<NodeData, Integer> newValue)
     {
-        System.out.println("createGroupLabel " + nd);
         final var hbox = new HBox();
-        final var contribution = new Text(nd.substring(0, 1));
-        contribution.setFill(Color.web("fabbff"));
-
-        final var name = new Text(nd.substring(1));
-        name.setFill(Color.web("ff0000"));
+        final var contribution = new Text(
+                newValue.getKey().getPVNameContribution());
+        contribution.setFill(Color.web("AA0000"));
+        final var name = new Text(newValue.getKey().getName());
 
         hbox.getChildren().add(contribution);
+        HBox.setMargin(contribution, new Insets(0, 0, 0, newValue.getValue()));
         hbox.setSpacing(2.0);
         hbox.getChildren().add(name);
         return hbox;
@@ -989,26 +983,27 @@ public class ConfigDBView implements AppInstance
         // tree.setHeaderVisible(true);
         // tree.setLinesVisible(true);
 
-        final var col1 = new TreeTableColumn<NodeData, String>(
+        final var col1 = new TreeTableColumn<NodeData, Pair<NodeData, Integer>>(
                 Messages.ConfigDBView_ColumnName);
-        col1.setMinWidth(100);
-         col1.setCellValueFactory((val) -> {
-         final var nd = val.getValue().getValue();
-         return new SimpleStringProperty(
-         nd.getPVNameContribution() + nd.getName());
-         });
-
+        col1.setMinWidth(250);
+        col1.setCellValueFactory((val) -> {
+            final var level = ConfigDBView.this.treeViewer
+                    .getTreeItemLevel(val.getValue());
+            final var nd = val.getValue().getValue();
+            // TODO: these values shouldn't be hardcoded.
+            // it's the "-fx-indent" style property and the disclosure button
+            // width
+            return new SimpleObjectProperty<>(
+                    new Pair<NodeData, Integer>(nd, 14 * level + 10));
+        });
         col1.setCellFactory(col -> {
-            TreeTableCell<NodeData, String> cell = new TreeTableCell<>();
+            TreeTableCell<NodeData, Pair<NodeData, Integer>> cell = new TreeTableCell<>();
             cell.itemProperty().addListener((observableValue, o, newValue) -> {
                 if (newValue != null)
                 {
-                    Node graphic = createGroupLabel(newValue);
-                    cell.graphicProperty()
-                            .bind(Bindings.when(cell.emptyProperty())
-                                    .then((Node) null).otherwise(graphic));
-                } else {
-                    System.out.println("newValue null");
+                    // final var skin =
+                    // (TreeTableViewSkin<?>)ConfigDBView.this.treeViewer.getSkin();
+                    cell.setGraphic(createGroupLabel(newValue));
                 }
             });
             return cell;
@@ -1018,7 +1013,7 @@ public class ConfigDBView implements AppInstance
 
         final var col2 = new TreeTableColumn<NodeData, String>(
                 Messages.ConfigDBView_ColumnAttributes);
-        col2.setMinWidth(100);
+        col2.setMinWidth(150);
         col2.setCellValueFactory((val) -> {
             return new SimpleStringProperty(
                     val.getValue().getValue().getAttributeString());
