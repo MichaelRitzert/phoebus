@@ -1009,6 +1009,10 @@ public class ConfigDBView implements AppInstance
                     // (TreeTableViewSkin<?>)ConfigDBView.this.treeViewer.getSkin();
                     cell.setGraphic(createGroupLabel(newValue));
                 }
+                else
+                {
+                    cell.setGraphic(null);
+                }
             });
             return cell;
         });
