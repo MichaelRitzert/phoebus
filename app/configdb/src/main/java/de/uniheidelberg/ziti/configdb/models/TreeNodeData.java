@@ -38,6 +38,7 @@ public class TreeNodeData extends TreeItem<NodeData>
     @Override
     public boolean isLeaf()
     {
-        return getValue().isLeaf();
+        // We cannot descend further if all our children are leaves.
+        return getValue().children.stream().map(NodeData::isLeaf).allMatch(l->l);
     }
 }
