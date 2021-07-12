@@ -32,5 +32,6 @@
     <module>trends</module>
     <module>utility</module>
     <module>eslog</module>
+    <module>configdb</module>
   </modules>
 </project>
