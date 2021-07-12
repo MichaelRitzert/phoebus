@@ -35,6 +35,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TreeTableCell;
@@ -109,7 +110,7 @@ public class ConfigDBView implements AppInstance
     TreeTableView<NodeData> treeViewer;
     private Menu tableContextMenuManager;
     private Menu treeContextMenuManager;
-    private Menu mainMenu;
+    private Menu fileMenu, commitMenu;
 
     public ConfigDBView(final AppDescriptor app)
     {
@@ -135,7 +136,7 @@ public class ConfigDBView implements AppInstance
         final var vbox = new VBox();
         final var menuBar = new MenuBar();
         vbox.getChildren().add(menuBar);
-        menuBar.getMenus().add(this.mainMenu);
+        menuBar.getMenus().addAll(this.fileMenu, this.commitMenu);
 
         final var hbox = new HBox(); // TODO: was SashForm
         vbox.getChildren().add(hbox);
@@ -703,22 +704,23 @@ public class ConfigDBView implements AppInstance
     public void createMenu()
     {
         /* main menu */
-        mainMenu = new Menu("File");
-        mainMenu.getItems().add(this.cmdNewFile);
-        // mgr.getItems().add(new Separator());
-        mainMenu.getItems().add(this.cmdOpenXML);
-        mainMenu.getItems().add(this.cmdOpenDB);
-        // mgr.getItems().add(new Separator());
-        mainMenu.getItems().add(this.cmdSaveXML);
-        mainMenu.getItems().add(this.cmdSaveDB);
-        // mgr.getItems().add(new Separator());
-        mainMenu.getItems().add(this.cmdShowChanges);
-        mainMenu.getItems().add(this.cmdCompareTrees);
-        // mgr.getItems().add(new Separator());
-        mainMenu.getItems().add(this.cmdValidate);
-        mainMenu.getItems().add(this.cmdInfo);
-        mainMenu.getItems().add(this.cmdMergeCommit);
-        mainMenu.getItems().add(this.cmdConvertASICData);
+        this.fileMenu = new Menu("File");
+        this.fileMenu.getItems().add(this.cmdNewFile);
+        this.fileMenu.getItems().add(new SeparatorMenuItem());
+        this.fileMenu.getItems().add(this.cmdOpenXML);
+        this.fileMenu.getItems().add(this.cmdOpenDB);
+        this.fileMenu.getItems().add(new SeparatorMenuItem());
+        this.fileMenu.getItems().add(this.cmdSaveXML);
+        this.fileMenu.getItems().add(this.cmdSaveDB);
+
+        this.commitMenu = new Menu("Commit");
+        this.commitMenu.getItems().add(this.cmdShowChanges);
+        this.commitMenu.getItems().add(this.cmdCompareTrees);
+        this.commitMenu.getItems().add(new SeparatorMenuItem());
+        this.commitMenu.getItems().add(this.cmdValidate);
+        this.commitMenu.getItems().add(this.cmdInfo);
+        this.commitMenu.getItems().add(this.cmdMergeCommit);
+        this.commitMenu.getItems().add(this.cmdConvertASICData);
 
         /* context menu */
         this.treeContextMenuManager = new Menu();
