@@ -786,10 +786,15 @@ public class ConfigDBView implements AppInstance
         // TODO
         this.treeViewer.getSelectionModel().selectedItemProperty()
                 .addListener((nd) -> {
+                    final var item = ConfigDBView.this.treeViewer
+                            .getSelectionModel().getSelectedItem();
+                    if (null == item)
+                    {
+                        this.valueTable.setItems(null);
+                        return;
+                    }
                     final var ctp = new ConfigTableContentProvider();
-                    final var data = ctp.getElements(
-                            ConfigDBView.this.treeViewer.getSelectionModel()
-                                    .getSelectedItem().getValue());
+                    final var data = ctp.getElements(item.getValue());
                     this.valueTable
                             .setItems(FXCollections.observableArrayList(data));
                 });
