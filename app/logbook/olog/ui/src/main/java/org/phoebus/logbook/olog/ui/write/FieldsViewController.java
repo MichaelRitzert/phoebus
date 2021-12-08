@@ -51,10 +51,12 @@ import org.phoebus.logbook.LogService;
 import org.phoebus.logbook.Logbook;
 import org.phoebus.logbook.LogbookPreferences;
 import org.phoebus.logbook.Tag;
+import org.phoebus.logbook.olog.ui.CommonmarkHelpViewer;
 import org.phoebus.logbook.olog.ui.LogbookUIPreferences;
 import org.phoebus.logbook.olog.ui.Messages;
 import org.phoebus.olog.es.api.OlogProperties;
 import org.phoebus.security.store.SecureStore;
+import org.phoebus.security.tokens.ScopedAuthenticationToken;
 import org.phoebus.ui.application.PhoebusApplication;
 import org.phoebus.ui.dialog.ListSelectionDialog;
 import org.phoebus.ui.javafx.ImageCache;
@@ -293,15 +295,7 @@ public class FieldsViewController implements Initializable {
 
     @FXML
     public void showHelp() {
-        String url =  LogService.getInstance().getLogFactories().get(LogbookPreferences.logbook_factory).getLogClient().getServiceUrl();
-        if(url.endsWith("/")){
-            url = url.substring(0, url.length() - 1);
-        }
-        // Need to get rid of Olog path element under which all REST endpoints are published.
-        // The help file however is published directly on the context root.
-        int idx = url.indexOf("/Olog");
-        String helpUrl = url.substring(0, idx) + "/" + LogbookUIPreferences.markup_help;
-        Platform.runLater(() -> PhoebusApplication.INSTANCE.getHostServices().showDocument(helpUrl));
+        new CommonmarkHelpViewer().show();
     }
 
     public TextArea getTextArea() {
@@ -362,7 +356,7 @@ public class FieldsViewController implements Initializable {
     public void addTags(){
         ListSelectionDialog select =
                 new ListSelectionDialog(root.getScene().getRoot(),
-                        Messages.LogbooksTitle,
+                        Messages.TagsTitle,
                         this::getTagsAsStringList,
                         this::getSelectedTagsAsStringList,
                         this::addSelectedTag,
@@ -503,14 +497,13 @@ public class FieldsViewController implements Initializable {
             // Get the SecureStore. Retrieve username and password.
             try {
                 SecureStore store = new SecureStore();
+                ScopedAuthenticationToken scopedAuthenticationToken = store.getScopedAuthenticationToken(LogService.AUTHENTICATION_SCOPE);
                 // Could be accessed from JavaFX Application Thread when updating, so synchronize.
                 synchronized (usernameProperty) {
-                    String result = store.get(USERNAME_TAG);
-                    usernameProperty.set((null == result) ? "" : result);
+                    usernameProperty.set(scopedAuthenticationToken == null ? "" : scopedAuthenticationToken.getUsername());
                 }
                 synchronized (passwordProperty) {
-                    String result = store.get(PASSWORD_TAG);
-                    passwordProperty.set((null == result) ? "" : result);
+                    passwordProperty.set(scopedAuthenticationToken == null ? "" : scopedAuthenticationToken.getPassword());
                 }
                 // Let anyone listening know that their credentials are now out of date.
                 updateCredentials.set(true);

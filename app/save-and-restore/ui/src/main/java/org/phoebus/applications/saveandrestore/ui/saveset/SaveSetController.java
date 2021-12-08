@@ -36,25 +36,35 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.image.ImageView;
 import javafx.util.Callback;
 import org.phoebus.applications.saveandrestore.Messages;
+import org.phoebus.applications.saveandrestore.SaveAndRestoreApplication;
 import org.phoebus.applications.saveandrestore.data.NodeChangedListener;
-import org.phoebus.applications.saveandrestore.service.SaveAndRestoreService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.phoebus.applications.saveandrestore.model.ConfigPv;
 import org.phoebus.applications.saveandrestore.model.Node;
+import org.phoebus.applications.saveandrestore.service.SaveAndRestoreService;
+import org.phoebus.applications.saveandrestore.ui.BaseSaveAndRestoreController;
+import org.phoebus.core.types.ProcessVariable;
+import org.phoebus.framework.selection.SelectionService;
+import org.phoebus.ui.application.ContextMenuHelper;
+import org.phoebus.ui.javafx.ImageCache;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 
 public class SaveSetController implements NodeChangedListener {
 
@@ -100,7 +110,6 @@ public class SaveSetController implements NodeChangedListener {
 	@FXML
 	private SimpleBooleanProperty readOnlyProperty = new SimpleBooleanProperty(false);
 
-	@Autowired
 	private SaveAndRestoreService saveAndRestoreService;
 
 	private static Executor UI_EXECUTOR = Platform::runLater;
@@ -118,11 +127,14 @@ public class SaveSetController implements NodeChangedListener {
 	private TableView.TableViewSelectionModel<ConfigPv> defaultSelectionModel;
 
 	private static final String DESCRIPTION_PROPERTY = "description";
+	private static final Tooltip pvNameTooltip = new Tooltip("A list of pv's separated by space or semi colon");
+	private static final Tooltip readbackPVNameTooltip = new Tooltip("A list of readback pv's separated by space or semi colon");
 
 	private String saveSetName;
 
 	@FXML
 	public void initialize() {
+		saveAndRestoreService = SaveAndRestoreService.getInstance();
 
 		dirty.addListener((observable, oldValue, newValue) -> {
 			if(newValue){
@@ -173,7 +185,8 @@ public class SaveSetController implements NodeChangedListener {
 
 		ContextMenu pvNameContextMenu = new ContextMenu();
 
-		MenuItem deleteMenuItem = new MenuItem(Messages.menuItemDeleteSelectedPVs);
+		MenuItem deleteMenuItem = new MenuItem(Messages.menuItemDeleteSelectedPVs,
+				new ImageView(ImageCache.getImage(BaseSaveAndRestoreController.class, "/icons/delete.png")));
 		deleteMenuItem.setOnAction(ae -> {
 			ObservableList<ConfigPv> selectedPvs = pvTable.getSelectionModel().getSelectedItems();
 			if(selectedPvs == null || selectedPvs.isEmpty()){
@@ -192,8 +205,6 @@ public class SaveSetController implements NodeChangedListener {
 		});
 
 		deleteMenuItem.disableProperty().bind(selectionEmpty);
-
-		pvNameContextMenu.getItems().addAll(deleteMenuItem);
 
 		pvNameColumn.setEditable(true);
 		pvNameColumn.setCellValueFactory(new PropertyValueFactory<>("pvName"));
@@ -218,13 +229,28 @@ public class SaveSetController implements NodeChangedListener {
 						}
 					}
 				};
+				cell.setOnContextMenuRequested(event -> {
+					pvNameContextMenu.hide();
+					pvNameContextMenu.getItems().clear();
+					pvNameContextMenu.getItems().addAll(deleteMenuItem);
+					pvNameContextMenu.getItems().add(new SeparatorMenuItem());
+					List<ProcessVariable> selectedPVList = pvTable.getSelectionModel().getSelectedItems().stream()
+							.map(tableEntry -> new ProcessVariable(tableEntry.getPvName()))
+							.collect(Collectors.toList());
+					SelectionService.getInstance().setSelection(SaveAndRestoreApplication.NAME, selectedPVList);
+					ContextMenuHelper.addSupportedEntries(cell, pvNameContextMenu);
+					pvNameContextMenu.show(cell, event.getScreenX(), event.getScreenY());
+				});
 				cell.setContextMenu(pvNameContextMenu);
+
 				return cell;
 			}
 		});
 
 		pvNameField.textProperty().bindBidirectional(pvNameProperty);
+		pvNameField.setTooltip(pvNameTooltip);
 		readbackPvNameField.textProperty().bindBidirectional(readbackPvNameProperty);
+		readbackPvNameField.setTooltip(readbackPVNameTooltip);
 
 		saveSetEntries.addListener(new ListChangeListener<ConfigPv>() {
 			@Override
@@ -274,12 +300,21 @@ public class SaveSetController implements NodeChangedListener {
 	public void addPv(ActionEvent event){
 
 		UI_EXECUTOR.execute(() -> {
-			ConfigPv configPv = ConfigPv.builder()
-					.pvName(pvNameProperty.get().trim())
-					.readOnly(readOnlyProperty.get())
-					.readbackPvName(readbackPvNameProperty.get() == null || readbackPvNameProperty.get().isEmpty() ?  null : readbackPvNameProperty.get().trim())
-					.build();
-			saveSetEntries.add(configPv);
+			// Process a list of space or semi colon separated pvs
+			String[] pvNames = pvNameProperty.get().trim().split("[\\s;]+");
+			String[] readbackPvNames = readbackPvNameProperty.get().trim().split("[\\s;]+");
+
+			ArrayList<ConfigPv> configPVs = new ArrayList<>();
+			for (int i = 0; i < pvNames.length; i++) {
+				String readbackPV = i >= readbackPvNames.length ? null : readbackPvNames[i] == null || readbackPvNames[i].isEmpty() ?  null : readbackPvNames[i].trim();
+				ConfigPv configPV = ConfigPv.builder()
+						.pvName(pvNames[i].trim())
+						.readOnly(readOnlyProperty.get())
+						.readbackPvName(readbackPV)
+						.build();
+				configPVs.add(configPV);
+			}
+			saveSetEntries.addAll(configPVs);
 			resetAddPv();
 		});
 
