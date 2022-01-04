@@ -142,8 +142,7 @@ public class EditLeafDialog extends Dialog<LeafData>
             getDialogPane().lookupButton(ButtonType.OK).setDisable(!validate());
         });
 
-        // forth row
-        // layout.add(new AttributeEditor(this.attributes), 0, 3, 4, 1);
+        layout.add(new AttributeEditor(this.attributes), 0, 3, 4, 1);
 
         validate();
 

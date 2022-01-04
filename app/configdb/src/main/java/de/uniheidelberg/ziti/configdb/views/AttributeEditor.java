@@ -1,203 +1,143 @@
 package de.uniheidelberg.ziti.configdb.views;
 
 import java.util.Map;
+import java.util.stream.Collectors;
 
-import org.eclipse.jface.viewers.ColumnLabelProvider;
-import org.eclipse.jface.viewers.IStructuredSelection;
-import org.eclipse.jface.viewers.SelectionChangedEvent;
-import org.eclipse.jface.viewers.TableViewer;
-import org.eclipse.jface.viewers.TableViewerColumn;
-import org.eclipse.jface.window.Window;
-import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.SelectionAdapter;
-import org.eclipse.swt.events.SelectionEvent;
-import org.eclipse.swt.layout.GridData;
-import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Label;
-import org.eclipse.swt.widgets.Table;
+import de.uniheidelberg.ziti.configdb.models.Attribute;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener.Change;
+import javafx.collections.ObservableList;
+import javafx.scene.Group;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.GridPane;
 
-public class AttributeEditor extends Composite
+public class AttributeEditor extends Group
 {
     private Button bAdd;
-    Button bDel;
-    Button bEdit;
-    private TableViewer attrTable;
-    private final Map<String, String> attributes;
+    private Button bDel;
+    private Button bEdit;
+    private TableView<Attribute> attrTable;
+    private final ObservableList<Attribute> attributes;
 
-    public AttributeEditor(Composite parent, Map<String, String> data)
+    public AttributeEditor(Map<String, String> data)
     {
-        super(parent, SWT.NONE);
-        // operate directly on the data
-        this.attributes = data;
+        super();
+        var tmplist = data.entrySet().stream().map(e -> {
+            return new Attribute(e.getKey(), e.getValue());
+        }).collect(Collectors.toList());
+        this.attributes = FXCollections.observableList(tmplist);
         createWidgets();
     }
 
     protected void addAttribute()
     {
-        final EditAttributeDialog dlg = new EditAttributeDialog(getShell());
-        if (dlg.open() == Window.OK)
+        final var result = new EditAttributeDialog().showAndWait();
+        if (result.isPresent())
         {
-            this.attributes.put(dlg.getAttributeName(),
-                    dlg.getAttributeValue());
-            this.attrTable.refresh();
+            this.attributes
+                    .add(new Attribute(result.get().name, result.get().value));
         }
-    }
-
-    @Override
-    protected void checkSubclass()
-    {
-        // this is mean...
-    }
-
-    private void createAttributeTable()
-    {
-        final Table table = this.attrTable.getTable();
-        table.setHeaderVisible(true);
-        table.setLinesVisible(true);
-
-        final TableViewerColumn col1 = new TableViewerColumn(this.attrTable,
-                SWT.LEFT);
-        col1.getColumn().setText("Name");
-        col1.getColumn().setWidth(100);
-        col1.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((AttributeTableContentProvider.Entry) element).name;
-            }
-        });
-        col1.setEditingSupport(new AttributeNameEditingSupport(this.attrTable));
-
-        final TableViewerColumn col2 = new TableViewerColumn(this.attrTable,
-                SWT.LEFT);
-        col2.getColumn().setText("Value");
-        col2.getColumn().setWidth(100);
-        col2.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((AttributeTableContentProvider.Entry) element).value;
-            }
-        });
-        col2.setEditingSupport(
-                new AttributeValueEditingSupport(this.attrTable));
     }
 
     private void createWidgets()
     {
-        this.setLayoutData(new GridData(
-                GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL));
-        final GridLayout layout = new GridLayout();
-        layout.numColumns = 4;
-        this.setLayout(layout);
+        final var layout = new GridPane();
 
-        final Label lAttr = new Label(this, SWT.LEFT);
-        lAttr.setText("Attributes");
-        lAttr.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+        layout.add(new Label("Attributes"), 0, 0);
 
-        this.bAdd = new Button(this, SWT.PUSH);
-        this.bAdd.setText("Add");
-        this.bAdd.addSelectionListener(new SelectionAdapter()
-        {
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                addAttribute();
-            }
+        this.bAdd = new Button("Add");
+        layout.add(this.bAdd, 1, 0);
+        this.bAdd.setOnAction(e -> {
+            addAttribute();
         });
-        this.bEdit = new Button(this, SWT.PUSH);
-        this.bEdit.setText("Edit");
-        this.bEdit.addSelectionListener(new SelectionAdapter()
-        {
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                editAttribute();
-            }
+        this.bEdit = new Button("Edit");
+        layout.add(this.bEdit, 2, 0);
+        this.bEdit.setDisable(true);
+        this.bEdit.setOnAction(e -> {
+            editAttribute();
         });
-        this.bEdit.setEnabled(false);
 
-        this.bDel = new Button(this, SWT.PUSH);
-        this.bDel.setText("Delete");
-        this.bDel.addSelectionListener(new SelectionAdapter()
-        {
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                delAttribute();
-            }
+        this.bDel = new Button("Delete");
+        layout.add(this.bDel, 3, 0);
+        this.bDel.setOnAction(e -> {
+            delAttribute();
         });
         // no attribute selected => start disabled
-        this.bDel.setEnabled(false);
+        this.bDel.setDisable(true);
 
-        final GridData gd = new GridData();
-        gd.horizontalAlignment = GridData.FILL;
-        gd.verticalAlignment = GridData.FILL;
-        gd.horizontalSpan = 4;
-        this.attrTable = new TableViewer(this);
-        this.attrTable.getTable().setLayoutData(gd);
-        createAttributeTable();
-        this.attrTable.setContentProvider(new AttributeTableContentProvider());
-        this.attrTable.setInput(this.attributes);
-        this.attrTable
-                .addSelectionChangedListener((SelectionChangedEvent event) -> {
-                    this.bDel.setEnabled(!event.getSelection().isEmpty());
-                    this.bEdit.setEnabled(!event.getSelection().isEmpty());
+        this.attrTable = new TableView<>();
+        layout.add(this.attrTable, 0, 1, 4, 1);
+
+        final var col1 = new TableColumn<Attribute, String>("Name");
+        this.attrTable.getColumns().add(col1);
+        col1.setPrefWidth(100);
+        col1.setCellValueFactory(
+                attr -> new SimpleStringProperty(attr.getValue().name));
+
+        final var col2 = new TableColumn<Attribute, String>("Value");
+        this.attrTable.getColumns().add(col2);
+        col2.setPrefWidth(100);
+        col2.setCellValueFactory(
+                attr -> new SimpleStringProperty(attr.getValue().value));
+
+        this.attrTable.setItems(this.attributes);
+        this.attrTable.getSelectionModel().getSelectedItems()
+                .addListener((Change<? extends Attribute> change) -> {
+                    final var empty = this.attrTable.getSelectionModel()
+                            .isEmpty();
+                    this.bDel.setDisable(empty);
+                    this.bEdit.setDisable(empty);
                 });
-
+        getChildren().add(layout);
     }
 
     protected void delAttribute()
     {
-        final IStructuredSelection sel = (IStructuredSelection) this.attrTable
-                .getSelection();
-        if (sel.isEmpty())
-        {
-            // shouldn't happen, but play it safe
-            return;
-        }
-        final AttributeTableContentProvider.Entry e = (AttributeTableContentProvider.Entry) sel
-                .getFirstElement();
-        this.attributes.remove(e.name);
-        this.attrTable.refresh();
+        final var sel = this.attrTable.getSelectionModel().getSelectedItem();
+        this.attributes.removeIf(a -> {
+            return a.name.equals(sel.name);
+        });
     }
 
     protected void editAttribute()
     {
-        final IStructuredSelection sel = (IStructuredSelection) this.attrTable
-                .getSelection();
-        if (sel.isEmpty())
+        final var n = this.attrTable.getSelectionModel().getSelectedItem();
+
+        final var result = new EditAttributeDialog(n.name, n.value)
+                .showAndWait();
+        if (result.isEmpty())
         {
-            // shouldn't happen, but play it safe
             return;
         }
-        final AttributeTableContentProvider.Entry n = (AttributeTableContentProvider.Entry) sel
-                .getFirstElement();
-        final EditAttributeDialog dlg = new EditAttributeDialog(getShell(),
-                n.name, n.value);
-        if (dlg.open() == Window.OK)
-        {
-            this.attributes.remove(n.name);
-            this.attributes.put(dlg.getAttributeName(),
-                    dlg.getAttributeValue());
-            this.attrTable.refresh();
-        }
+        this.attributes.removeIf(a -> {
+            return a.name.equals(n.name);
+        });
+        this.attributes.add(result.get());
     }
 
     void renameAttribute(final String from, final String to)
     {
-        final String value = this.attributes.remove(from);
-        this.attributes.put(to, value);
+        this.attributes.forEach(attr -> {
+            if (attr.name.equals(from))
+            {
+                attr.name = to;
+            }
+        });
         this.attrTable.refresh();
     }
 
     void updateAttribute(final String name, final String newValue)
     {
-        this.attributes.put(name, newValue);
+        this.attributes.forEach(attr -> {
+            if (attr.name.equals(name))
+            {
+                attr.value = newValue;
+            }
+        });
         this.attrTable.refresh();
     }
 }
