@@ -10,7 +10,17 @@ import de.uniheidelberg.ziti.configdb.models.DoubleLeafData;
 import de.uniheidelberg.ziti.configdb.models.IntegerLeafData;
 import de.uniheidelberg.ziti.configdb.models.LeafData;
 import de.uniheidelberg.ziti.configdb.models.StringLeafData;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.GridPane;
+import javafx.scene.paint.Color;
 
 /**
  * Dialog to edit a leaf node.
@@ -24,23 +34,19 @@ public class EditLeafDialog extends Dialog<LeafData>
 {
     /** The input node. */
     private final LeafData oldNode;
-    /**
-     * The modified node.
-     * 
-     * Valid after okPressed().
-     */
-    private LeafData newNode = null;
-    private Text textName;
-    private Text textValue;
+    private TextField textName;
+    private TextField textValue;
     private final boolean isNew;
-    Button btnCdata;
-    Button btnDouble;
-    Button btnInt;
-    Button btnString;
+    RadioButton btnCdata;
+    RadioButton btnDouble;
+    RadioButton btnInt;
+    RadioButton btnString;
     private Map<String, String> attributes;
 
     public EditLeafDialog(final LeafData node, boolean isNew)
     {
+        super();
+
         this.oldNode = node;
         this.isNew = isNew;
         if (!this.isNew)
@@ -55,122 +61,95 @@ public class EditLeafDialog extends Dialog<LeafData>
         {
             this.attributes = new HashMap<>();
         }
-    }
 
-    @Override
-    public void create()
-    {
-        super.create();
         setTitle(Messages.EditLeafDialog_Title);
-        setMessage(Messages.EditLeafDialog_Message);
-        getButton(IDialogConstants.OK_ID)
-                .setEnabled(!this.textName.getText().isEmpty());
-        validate();
-    }
+        setHeaderText(Messages.EditLeafDialog_Message);
 
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        // getButton(IDialogConstants.OK_ID).setEnabled(false);
-        final Composite area = (Composite) super.createDialogArea(parent);
-        final Composite container = new Composite(area, SWT.NONE);
-        container.setLayoutData(new GridData(
-                GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL));
-        final GridLayout layout = new GridLayout();
-        layout.numColumns = 4;
-        container.setLayout(layout);
+        final var layout = new GridPane();
 
         // first row
-        new Label(container, SWT.LEFT).setText(Messages.EditLeafDialog_Name);
-        this.textName = new Text(container, SWT.SINGLE);
+        layout.add(new Label(Messages.EditLeafDialog_Name), 0, 0);
+        this.textName = new TextField();
         if (!this.isNew)
         {
             this.textName.setText(this.oldNode.getName());
         }
-        this.textName.setLayoutData(new GridData(GridData.FILL, GridData.CENTER,
-                true, false, 3 /* hor. span */, 1));
-        this.textName.addModifyListener((ModifyEvent e) -> {
-            getButton(IDialogConstants.OK_ID).setEnabled(validate());
-        });
-
-        this.textName.addVerifyListener((VerifyEvent e) -> {
+        layout.add(this.textName, 1, 0, 3, 1);
+        this.textName.setOnKeyTyped((KeyEvent e) -> {
+            var c = e.getCharacter();
+            System.out.println("Key typed: " + c);
             // verify each character
-            e.doit = e.character == SWT.BS;
-            e.doit |= e.character == SWT.DEL;
-            e.doit |= ConfigurationTree.isValidXMLChar(e.character);
-            e.doit |= e.character == 0; // RAP / copy+paste
+            var accept = ConfigurationTree.isValidXMLChar(c.charAt(0));
+            if (!accept)
+            {
+                System.err.println("ignore!");
+                // let the event disappear
+                e.consume();
+            }
+
+            getDialogPane().lookupButton(ButtonType.OK).setDisable(!validate());
         });
 
         // second row
-        this.btnDouble = new Button(container, SWT.RADIO);
-        this.btnDouble.setText(Messages.EditLeafDialog_Float);
-        this.btnDouble.addSelectionListener(new SelectionAdapter()
-        {
-            @SuppressWarnings("synthetic-access")
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                getButton(IDialogConstants.OK_ID).setEnabled(validate());
-            }
-        });
-        this.btnInt = new Button(container, SWT.RADIO);
-        this.btnInt.setText(Messages.EditLeafDialog_Integer);
-        this.btnInt.addSelectionListener(new SelectionAdapter()
-        {
-            @SuppressWarnings("synthetic-access")
-            @Override
-            public void widgetSelected(SelectionEvent e)
-            {
-                getButton(IDialogConstants.OK_ID).setEnabled(validate());
-            }
-        });
-        this.btnString = new Button(container, SWT.RADIO);
-        this.btnString.setText(Messages.EditLeafDialog_String);
-
-        this.btnCdata = new Button(container, SWT.RADIO);
-        this.btnCdata.setText(Messages.EditLeafDialog_CData);
+        final var group = new ToggleGroup();
+        this.btnDouble = new RadioButton(Messages.EditLeafDialog_Float);
+        this.btnDouble.setToggleGroup(group);
+        this.btnDouble.setOnAction(event -> getDialogPane()
+                .lookupButton(ButtonType.OK).setDisable(!validate()));
+        layout.add(this.btnDouble, 0, 1);
+        this.btnInt = new RadioButton(Messages.EditLeafDialog_Integer);
+        this.btnInt.setToggleGroup(group);
+        this.btnInt.setOnAction(event -> getDialogPane()
+                .lookupButton(ButtonType.OK).setDisable(!validate()));
+        layout.add(this.btnInt, 1, 1);
+        this.btnString = new RadioButton(Messages.EditLeafDialog_String);
+        this.btnString.setToggleGroup(group);
+        layout.add(this.btnString, 2, 1);
+        this.btnCdata = new RadioButton(Messages.EditLeafDialog_CData);
+        this.btnCdata.setToggleGroup(group);
+        layout.add(this.btnCdata, 3, 1);
 
         if (this.isNew)
         {
-            this.btnDouble.setSelection(true);
+            this.btnDouble.setSelected(true);
         }
         else
         {
             if (this.oldNode instanceof DoubleLeafData)
             {
-                this.btnDouble.setSelection(true);
-                this.btnCdata.setEnabled(false);
+                this.btnDouble.setSelected(true);
+                this.btnCdata.setDisable(true);
             }
             else if (this.oldNode instanceof IntegerLeafData)
             {
-                this.btnInt.setSelection(true);
-                this.btnCdata.setEnabled(false);
+                this.btnInt.setSelected(true);
+                this.btnCdata.setDisable(true);
             }
             else if (this.oldNode instanceof StringLeafData)
             {
-                this.btnString.setSelection(true);
-                this.btnCdata.setEnabled(false);
+                this.btnString.setSelected(true);
+                this.btnCdata.setDisable(true);
             }
             else if (this.oldNode instanceof CDataLeafData)
             {
-                this.btnCdata.setSelection(true);
+                this.btnCdata.setSelected(true);
                 // no CDATA editing in this dialog.
-                this.btnDouble.setEnabled(false);
-                this.btnInt.setEnabled(false);
-                this.btnString.setEnabled(false);
-                this.btnCdata.setEnabled(false);
+                this.btnDouble.setDisable(true);
+                this.btnInt.setDisable(true);
+                this.btnString.setDisable(true);
+                this.btnCdata.setDisable(true);
             }
         }
 
         // third row
-        new Label(container, SWT.LEFT).setText(Messages.EditLeafDialog_Value);
-        this.textValue = new Text(container, SWT.SINGLE);
+        layout.add(new Label(Messages.EditLeafDialog_Value), 0, 2);
+        this.textValue = new TextField();
+        layout.add(this.textValue, 1, 2, 3, 1);
         if (!this.isNew)
         {
             this.textValue.setText(this.oldNode.toString());
         }
-        this.textValue.setLayoutData(new GridData(GridData.FILL,
-                GridData.CENTER, true, false, 3 /* hor. span */, 1));
+        /*
         this.textValue.addModifyListener((ModifyEvent e) -> {
             getButton(IDialogConstants.OK_ID).setEnabled(validate());
         });
@@ -203,69 +182,76 @@ public class EditLeafDialog extends Dialog<LeafData>
                 }
             }
         });
+        */
 
         // forth row
-        new AttributeEditor(container, this.attributes).setLayoutData(
-                new GridData(GridData.FILL, GridData.FILL, true, true, 4, 1));
-        return area;
+        // layout.add(new AttributeEditor(this.attributes), 0, 3, 4, 1);
+
+        validate();
+
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK);
+        getDialogPane().lookupButton(ButtonType.OK)
+                .setDisable(this.textName.getText().isEmpty());
+        getDialogPane().setContent(layout);
+        setResultConverter(this::buttonPressed);
     }
 
-    public LeafData getNewNode()
+    private LeafData buttonPressed(ButtonType button)
     {
-        return this.newNode;
-    }
-
-    @Override
-    protected void okPressed()
-    {
+        if (button != ButtonType.OK)
+        {
+            return null;
+        }
         final String nodeName = this.textName.getText();
-        if (this.btnCdata.getSelection())
+        LeafData newNode;
+        if (this.btnCdata.isSelected())
         {
             // TODO:
             // CDATA receives special treatment.
             if (!this.isNew && this.oldNode instanceof CDataLeafData)
             {
-                this.newNode = new CDataLeafData(null, nodeName,
+                newNode = new CDataLeafData(null, nodeName,
                         (CDataLeafData) this.oldNode);
             }
             else
             {
-                this.newNode = new CDataLeafData(null, nodeName,
+                newNode = new CDataLeafData(null, nodeName,
                         this.textValue.getText().getBytes());
             }
 
         }
         else
         {
-            if (this.btnDouble.getSelection())
+            if (this.btnDouble.isSelected())
             {
-                this.newNode = new DoubleLeafData(null, nodeName,
+                newNode = new DoubleLeafData(null, nodeName,
                         Double.parseDouble(this.textValue.getText()));
             }
-            else if (this.btnInt.getSelection())
+            else if (this.btnInt.isSelected())
             {
-                this.newNode = new IntegerLeafData(null, nodeName,
+                newNode = new IntegerLeafData(null, nodeName,
                         Long.parseLong(this.textValue.getText()));
             }
             else
             {
-                this.newNode = new StringLeafData(null, nodeName,
+                newNode = new StringLeafData(null, nodeName,
                         this.textValue.getText());
             }
         }
         if (!this.isNew)
         {
             // make sure the history of the node stays connected
-            this.oldNode.moveHistory(this.newNode);
+            this.oldNode.moveHistory(newNode);
         }
-        this.attributes.forEach((k, v) -> this.newNode.addAttribute(k, v));
-        super.okPressed();
+        this.attributes.forEach((k, v) -> newNode.addAttribute(k, v));
+        return newNode;
     }
 
     protected boolean validate()
     {
         boolean valid = true;
-        final Color bgBad = Display.getDefault().getSystemColor(SWT.COLOR_RED);
+        final Background bgBad = new Background(
+                new BackgroundFill(Color.RED, null, null));
         // validate the node name
         if (!ConfigurationTree.isValidXMLName(this.textName.getText()))
         {
@@ -278,7 +264,7 @@ public class EditLeafDialog extends Dialog<LeafData>
         }
 
         // and the value
-        if (this.btnDouble.getSelection())
+        if (this.btnDouble.isSelected())
         {
             try
             {
@@ -291,7 +277,7 @@ public class EditLeafDialog extends Dialog<LeafData>
                 valid = false;
             }
         }
-        else if (this.btnInt.getSelection())
+        else if (this.btnInt.isSelected())
         {
             try
             {

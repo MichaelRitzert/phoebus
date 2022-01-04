@@ -186,15 +186,13 @@ public class EditDialog extends Dialog<Boolean>
             }
 
             final EditLeafDialog dlg = new EditLeafDialog(e.leaf, false);
-            if (dlg.showAndWait() == null /* TODO */)
-            {
+            final var newNode = dlg.showAndWait();
+            if (newNode.isEmpty()) {
                 return;
             }
-
-            final LeafData newNode = dlg.getNewNode();
-            e.leaf.getParent().replaceChild(e.leaf, newNode);
-            EditDialog.this.oldValues.replaceNode(e.leaf, newNode);
-            e.leaf = newNode;
+            e.leaf.getParent().replaceChild(e.leaf, newNode.get());
+            EditDialog.this.oldValues.replaceNode(e.leaf, newNode.get());
+            e.leaf = newNode.get();
             EditDialog.this.valueTable.refresh();
         });
         this.editLeafAction.setDisable(true);
