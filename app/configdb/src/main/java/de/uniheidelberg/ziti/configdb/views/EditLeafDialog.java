@@ -76,17 +76,6 @@ public class EditLeafDialog extends Dialog<LeafData>
         }
         layout.add(this.textName, 1, 0, 3, 1);
         this.textName.setOnKeyTyped((KeyEvent e) -> {
-            var c = e.getCharacter();
-            System.out.println("Key typed: " + c);
-            // verify each character
-            var accept = ConfigurationTree.isValidXMLChar(c.charAt(0));
-            if (!accept)
-            {
-                System.err.println("ignore!");
-                // let the event disappear
-                e.consume();
-            }
-
             getDialogPane().lookupButton(ButtonType.OK).setDisable(!validate());
         });
 
@@ -149,40 +138,9 @@ public class EditLeafDialog extends Dialog<LeafData>
         {
             this.textValue.setText(this.oldNode.toString());
         }
-        /*
-        this.textValue.addModifyListener((ModifyEvent e) -> {
-            getButton(IDialogConstants.OK_ID).setEnabled(validate());
+        this.textValue.setOnKeyTyped((KeyEvent e) -> {
+            getDialogPane().lookupButton(ButtonType.OK).setDisable(!validate());
         });
-
-        this.textValue.addVerifyListener((VerifyEvent e) -> {
-            // verify each character
-            if (SingleSourcePlugin.isRAP())
-            {
-                // // for some reason, all chars come in as 0 when using
-                // RAP.
-                e.doit = true;
-            }
-            else
-            {
-                e.doit = e.character == SWT.BS;
-                e.doit |= e.character == SWT.DEL;
-                if (this.btnDouble.getSelection())
-                {
-                    e.doit |= "0123456789,.e-".indexOf(String //$NON-NLS-1$
-                            .valueOf(e.character)) != -1;
-                }
-                else if (this.btnInt.getSelection())
-                {
-                    e.doit |= "0123456789-".indexOf(String //$NON-NLS-1$
-                            .valueOf(e.character)) != -1;
-                }
-                else
-                {
-                    e.doit |= true; // String accepts everything
-                }
-            }
-        });
-        */
 
         // forth row
         // layout.add(new AttributeEditor(this.attributes), 0, 3, 4, 1);
