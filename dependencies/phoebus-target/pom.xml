@@ -547,6 +547,12 @@
       <artifactId>activemq-client</artifactId>
       <version>5.16.3</version>
     </dependency>
+   <!-- https://mvnrepository.com/artifact/javax.management.j2ee/javax.management.j2ee-api -->
+   <dependency>
+      <groupId>javax.management.j2ee</groupId>
+      <artifactId>javax.management.j2ee-api</artifactId>
+      <version>1.1.2</version>
+   </dependency>
   </dependencies>
 
   <build>
