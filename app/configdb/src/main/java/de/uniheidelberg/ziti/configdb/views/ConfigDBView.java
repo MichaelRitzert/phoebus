@@ -57,6 +57,7 @@ import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
 import de.uniheidelberg.ziti.configdb.models.CombinedValues;
 import de.uniheidelberg.ziti.configdb.models.CommitMerger;
+import de.uniheidelberg.ziti.configdb.models.ConfigurationChangeListener;
 import de.uniheidelberg.ziti.configdb.models.ConfigurationTree;
 import de.uniheidelberg.ziti.configdb.models.Converter;
 import de.uniheidelberg.ziti.configdb.models.DBCommitInfo;
@@ -115,6 +116,8 @@ public class ConfigDBView implements AppInstance
     private Menu treeContextMenuManager;
     private Menu fileMenu, commitMenu;
 
+    private ConfigurationChangeListener rootChangeListener;
+
     public ConfigDBView(final AppDescriptor app)
     {
         LOGGER.info("Constructing view");
@@ -158,11 +161,27 @@ public class ConfigDBView implements AppInstance
         createTableInitialSetup();
         createSelectionChangedListener();
 
+        this.rootChangeListener = new ConfigurationChangeListener()
+        {
+            @Override
+            public void treeChanged()
+            {
+                ConfigDBView.this.treeViewer.refresh();
+                ConfigDBView.this.valueTable.refresh();
+            }
+
+            @Override
+            public void nodeChanged(NodeData node)
+            {
+                treeChanged();
+            }
+        };
+
         final ConfigurationTree d = LoadedConfiguration.getInstance()
                 .getCurrentTree();
         if (null != d)
         {
-            this.treeViewer.setRoot(new TreeNodeData(d.rootNode()));
+            setTreeRoot(d.rootNode());
             this.cmdSaveDB.setDisable(false);
             this.cmdSaveXML.setDisable(false);
             this.cmdInfo.setDisable(false);
@@ -186,8 +205,7 @@ public class ConfigDBView implements AppInstance
         this.cmdNewFile.setOnAction((ev) -> {
             ConfigurationTree tree = new ConfigurationTree();
             LoadedConfiguration.getInstance().replaceDocument(tree);
-            ConfigDBView.this.treeViewer
-                    .setRoot(new TreeNodeData(tree.rootNode()));
+            ConfigDBView.this.setTreeRoot(tree.rootNode());
             ConfigDBView.this.cmdSaveDB.setDisable(false);
             ConfigDBView.this.cmdSaveXML.setDisable(false);
             ConfigDBView.this.cmdCompareTrees.setDisable(false);
@@ -213,9 +231,8 @@ public class ConfigDBView implements AppInstance
             {
                 LoadedConfiguration.getInstance()
                         .loadFromXML(pathToFile.getAbsolutePath());
-                ConfigDBView.this.treeViewer
-                        .setRoot(new TreeNodeData(LoadedConfiguration
-                                .getInstance().getCurrentTree().rootNode()));
+                ConfigDBView.this.setTreeRoot(LoadedConfiguration.getInstance()
+                        .getCurrentTree().rootNode());
                 ConfigDBView.this.cmdSaveDB.setDisable(false);
                 ConfigDBView.this.cmdSaveXML.setDisable(false);
                 ConfigDBView.this.cmdCompareTrees.setDisable(false);
@@ -246,9 +263,8 @@ public class ConfigDBView implements AppInstance
             {
                 LoadedConfiguration.getInstance()
                         .loadFromDatabase(commit.get());
-                ConfigDBView.this.treeViewer
-                        .setRoot(new TreeNodeData(LoadedConfiguration
-                                .getInstance().getCurrentTree().rootNode()));
+                ConfigDBView.this.setTreeRoot(LoadedConfiguration.getInstance()
+                        .getCurrentTree().rootNode());
             }
             catch (final Exception e)
             {
@@ -1123,6 +1139,25 @@ public class ConfigDBView implements AppInstance
         // final Validator v = new Validator();
         // return v.runAll(LoadedConfiguration.getInstance().getCurrentTree());
         return true;
+    }
+
+    private void setTreeRoot(NodeData nd)
+    {
+        final var oldRoot = this.treeViewer.getRoot();
+        if (null != oldRoot)
+        {
+            oldRoot.getValue().removeListener(this.rootChangeListener);
+        }
+        if (null != nd)
+        {
+            this.treeViewer.setRoot(new TreeNodeData(nd));
+            nd.addListener(this.rootChangeListener);
+            System.out.println("listener on: " + nd);
+        }
+        else
+        {
+            this.treeViewer.setRoot(null);
+        }
     }
 
     protected void showChanges(DBCommitInfo dbCommitInfo)
