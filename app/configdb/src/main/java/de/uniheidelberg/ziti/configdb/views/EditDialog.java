@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -19,6 +20,7 @@ import javafx.stage.FileChooser;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.GridPane;
@@ -187,7 +189,8 @@ public class EditDialog extends Dialog<Boolean>
 
             final EditLeafDialog dlg = new EditLeafDialog(e.leaf, false);
             final var newNode = dlg.showAndWait();
-            if (newNode.isEmpty()) {
+            if (newNode.isEmpty())
+            {
                 return;
             }
             e.leaf.getParent().replaceChild(e.leaf, newNode.get());
@@ -223,22 +226,45 @@ public class EditDialog extends Dialog<Boolean>
         this.valueTable = new TableView<>();
         layout.add(this.valueTable, 0, 0);
 
-        final var col1 = new TableColumn<Entry, String>(
+        class NameAndDirty
+        {
+            public String name;
+            public boolean dirty;
+        }
+
+        final var col1 = new TableColumn<Entry, NameAndDirty>(
                 Messages.ConfigDBView_ColumnName);
         this.valueTable.getColumns().add(col1);
         col1.setPrefWidth(400);
-        col1.setCellValueFactory(
-                (e) -> new SimpleStringProperty(e.getValue().text));
-        // @Override
-        // public Font getFont(Object element)
-        // {
-        // if (!((Entry) element).leaf.isDirty())
-        // {
-        // return null;
-        // }
-        // return JFaceResources.getFontRegistry()
-        // .getItalic(JFaceResources.DEFAULT_FONT);
-        // }
+        col1.setCellValueFactory(e -> {
+            final var nd = new NameAndDirty();
+            nd.name = e.getValue().text;
+            nd.dirty = e.getValue().dirty;
+            return new SimpleObjectProperty<>(nd);
+        });
+        col1.setCellFactory(col -> {
+            TableCell<Entry, NameAndDirty> cell = new TableCell<>();
+            cell.itemProperty().addListener((observableValue, o, newValue) -> {
+                if (newValue != null)
+                {
+                    cell.setText(newValue.name);
+                    if (newValue.dirty)
+                    {
+                        cell.setStyle("-fx-font-style: italic"); //$NON-NLS-1$
+                    }
+                    else
+                    {
+                        cell.setStyle("-fx-font-style: normal"); //$NON-NLS-1$
+                    }
+                }
+                else
+                {
+                    cell.setText("");
+                    cell.setStyle("-fx-font-style: normal"); //$NON-NLS-1$
+                }
+            });
+            return cell;
+        });
 
         final var col2 = new TableColumn<Entry, String>(
                 Messages.ConfigDBView_ColumnType);
