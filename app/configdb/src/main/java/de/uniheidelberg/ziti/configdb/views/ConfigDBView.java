@@ -36,6 +36,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TreeTableCell;
@@ -807,17 +808,47 @@ public class ConfigDBView implements AppInstance
 
     private void createTableInitialSetup()
     {
-        // table.setHeaderVisible(true);
-        // table.setLinesVisible(true);
-        // ColumnViewerToolTipSupport.enableFor(this.valueTable);
+        // TODO ColumnViewerToolTipSupport.enableFor(this.valueTable);
 
-        var col1 = new TableColumn<CombinedValues, String>(
+        class NameAndDirty
+        {
+            public String name;
+            public boolean dirty;
+        }
+
+        var col1 = new TableColumn<CombinedValues, NameAndDirty>(
                 Messages.ConfigDBView_ColumnName);
         col1.setMinWidth(100);
         col1.setCellValueFactory((cv) -> {
-            return new SimpleStringProperty(cv.getValue().key);
+            final var val = new NameAndDirty();
+            val.name = cv.getValue().key;
+            val.dirty = cv.getValue().all_entries.values().stream()
+                    .anyMatch(l -> l.stream().anyMatch(LeafData::isDirty));
+            return new SimpleObjectProperty<NameAndDirty>(val);
         });
-        // col1.setCellFactory(new LogCellFactory());
+        col1.setCellFactory(col -> {
+            TableCell<CombinedValues, NameAndDirty> cell = new TableCell<>();
+            cell.itemProperty().addListener((observableValue, o, newValue) -> {
+                if (newValue != null)
+                {
+                    cell.setText(newValue.name);
+                    if (newValue.dirty)
+                    {
+                        cell.setStyle("-fx-font-style: italic"); //$NON-NLS-1$
+                    }
+                    else
+                    {
+                        cell.setStyle("-fx-font-style: normal"); //$NON-NLS-1$
+                    }
+                }
+                else
+                {
+                    cell.setText("");
+                    cell.setStyle("-fx-font-style: normal"); //$NON-NLS-1$
+                }
+            });
+            return cell;
+        });
         this.valueTable.getColumns().add(col1);
 
         var col2 = new TableColumn<CombinedValues, String>(
@@ -1039,10 +1070,20 @@ public class ConfigDBView implements AppInstance
                     // final var skin =
                     // (TreeTableViewSkin<?>)ConfigDBView.this.treeViewer.getSkin();
                     cell.setGraphic(createGroupLabel(newValue));
+
+                    if (newValue.getKey().isDirty())
+                    {
+                        cell.setStyle("-fx-font-style: italic"); //$NON-NLS-1$
+                    }
+                    else
+                    {
+                        cell.setStyle("-fx-font-style: normal"); //$NON-NLS-1$
+                    }
                 }
                 else
                 {
                     cell.setGraphic(null);
+                    cell.setStyle("-fx-font-style: normal"); //$NON-NLS-1$
                 }
             });
             return cell;
