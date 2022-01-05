@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public class CombinedValues
 {
@@ -91,13 +92,8 @@ public class CombinedValues
 
     public int count()
     {
-        int c = 0;
-        for (final Map.Entry<String, List<LeafData>> e : this.all_entries
-                .entrySet())
-        {
-            c += e.getValue().size();
-        }
-        return c;
+        return this.all_entries.entrySet().stream()
+                .collect(Collectors.summingInt(e -> e.getValue().size()));
     }
 
     public boolean getTypesIdentical()
