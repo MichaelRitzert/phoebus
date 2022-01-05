@@ -219,18 +219,23 @@ public class NodeData implements Cloneable, Iterable<NodeData>
     /** Get the path without the actual node name. */
     public String getNodePath(final String separator)
     {
+        if (null == getParent())
+        {
+            return ""; //$NON-NLS-1$
+        }
         final List<String> stack = new LinkedList<>();
         for (NodeData p = getParent(); p != null; p = p.getParent())
         {
             stack.add(0, p.getFullNodeName());
         }
-        return stack.stream().collect(Collectors.joining(separator));
+        return separator
+                + stack.stream().collect(Collectors.joining(separator));
     }
 
     /** Get the full path including the node name. */
     public String getNodePathAndName()
     {
-        return getNodePath() + "/" + getFullNodeName(); //$NON-NLS-1$
+        return getNodePathAndName("/"); //$NON-NLS-1$
     }
 
     /** Get the full path including the node name. */
