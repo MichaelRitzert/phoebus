@@ -541,18 +541,13 @@
       <version>1.1.4</version>
     </dependency>
 
-    <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-client -->
+    <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-all -->
     <dependency>
       <groupId>org.apache.activemq</groupId>
-      <artifactId>activemq-client</artifactId>
+	  <!-- I did not manage to find out which subset of JARs is required, so for now let's use -all. -->
+      <artifactId>activemq-all</artifactId>
       <version>5.16.3</version>
     </dependency>
-   <!-- https://mvnrepository.com/artifact/javax.management.j2ee/javax.management.j2ee-api -->
-   <dependency>
-      <groupId>javax.management.j2ee</groupId>
-      <artifactId>javax.management.j2ee-api</artifactId>
-      <version>1.1.2</version>
-   </dependency>
   </dependencies>
 
   <build>

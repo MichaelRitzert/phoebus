@@ -145,6 +145,8 @@
     <classpathentry exported="true" kind="lib" path="target/lib/commonmark-ext-gfm-tables-0.15.2.jar"/>
     <classpathentry exported="true" kind="lib" path="target/lib/commonmark-ext-image-attributes-0.15.2.jar"/>
 
+    <classpathentry exported="true" kind="lib" path="target/lib/apache-activemq-all-5.16.3.jar"/>
+
     <!-- On Windows, need to add this:
     <classpathentry exported="true" kind="lib" path="target/lib/javafx-base-16.jar"/>
     <classpathentry exported="true" kind="lib" path="target/lib/javafx-base-16-win.jar"/>
