@@ -221,7 +221,7 @@ public class JMSReceiver
     @Override
     public void linkUp(final String server)
     {
-        Logger.getLogger(Activator.ID).info("JMS connected."); //$NON-NLS-1$
+        Logger.getLogger(Activator.ID).info("JMS connected to " + server + "."); //$NON-NLS-1$
         this.server_name = server;
         fireModelChanged();
     }
