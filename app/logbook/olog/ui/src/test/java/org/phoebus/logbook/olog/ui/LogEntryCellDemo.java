@@ -3,6 +3,7 @@ package org.phoebus.logbook.olog.ui;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.phoebus.logbook.AttachmentImpl;
 import org.phoebus.logbook.LogEntry;
@@ -11,6 +12,7 @@ import org.phoebus.logbook.Logbook;
 import org.phoebus.logbook.LogbookImpl;
 import org.phoebus.logbook.Tag;
 import org.phoebus.logbook.TagImpl;
+import org.phoebus.logbook.olog.ui.LogEntryTableViewController.TableViewListItem;
 import org.phoebus.ui.javafx.ApplicationWrapper;
 
 import java.io.File;
@@ -39,12 +41,10 @@ public class LogEntryCellDemo extends ApplicationWrapper {
     public void start(Stage primaryStage) throws Exception {
         primaryStage.setTitle("LogEntry Cell Demo");
 
-        //VBox root = new VBox();
-        GridPane root;
+        VBox root;
 
         FXMLLoader loader = new FXMLLoader();
         loader.setLocation(this.getClass().getResource("LogEntryCell.fxml"));
-//        loader.setController(new LogEntryCellDemo());
         loader.load();
         LogEntryCellController controller = loader.getController();
         root = loader.getRoot();
@@ -61,7 +61,7 @@ public class LogEntryCellDemo extends ApplicationWrapper {
                     .owner("nsls2-user")
                     .build();
             runLater(() -> {
-                controller.setLogEntry(log);
+                controller.setLogEntry(new TableViewListItem(log, true));
             });
         }, 2, TimeUnit.SECONDS);
 
@@ -84,7 +84,7 @@ public class LogEntryCellDemo extends ApplicationWrapper {
                     .build();
 
             runLater(() -> {
-                controller.setLogEntry(log);
+                controller.setLogEntry(new TableViewListItem(log, true));
             });
         }, 2, TimeUnit.SECONDS);
 
@@ -125,7 +125,7 @@ public class LogEntryCellDemo extends ApplicationWrapper {
                         e.printStackTrace();
                     }
                 });
-                controller.setLogEntry(lb.build());
+                controller.setLogEntry(new TableViewListItem(lb.build(), true));
             });
 
         }, 2, TimeUnit.SECONDS);

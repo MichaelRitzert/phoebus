@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2020-2021 Oak Ridge National Laboratory.
+ * Copyright (c) 2020-2022 Oak Ridge National Laboratory.
  * All rights reserved. This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License v1.0
  * which accompanies this distribution, and is available at
@@ -7,9 +7,12 @@
  ******************************************************************************/
 package org.phoebus.pv;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import io.reactivex.rxjava3.disposables.Disposable;
+import org.epics.vtype.VType;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.phoebus.core.vtypes.VTypeHelper;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -18,18 +21,15 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.epics.vtype.VType;
-import org.junit.BeforeClass;
-import org.junit.Test;
-import org.phoebus.core.vtypes.VTypeHelper;
-
-import io.reactivex.rxjava3.disposables.Disposable;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** @author Kay Kasemir */
 @SuppressWarnings("nls")
 public class FormulaTest
 {
-    @BeforeClass
+    @BeforeAll
     public static void setup()
     {
         System.setProperty("java.util.logging.ConsoleHandler.formatter",
@@ -75,7 +75,8 @@ public class FormulaTest
         PVPool.releasePV(pv);
     }
 
-    @Test(timeout = 10000)
+    @Test
+    @Timeout(10)
     public void demoFormula() throws Exception
     {
         runFormula("=`sim://sine` * 2");
@@ -222,5 +223,45 @@ public class FormulaTest
         // With formula, typically get initial DISCONNECTED then first value update.
         // With plain but real PV, often get the initial value right away.
         assertEquals(2, updates.get());
+    }
+
+    @Test
+    public void testUpdatingVsConstant() throws Exception
+    {
+        // Formula with input that changes
+        {
+            final PV pv = PVPool.getPV("=`sim://sine`");
+            final CountDownLatch updates = new CountDownLatch(1);
+            final Disposable sub = pv.onValueEvent().subscribe(value ->
+            {
+                System.out.println(pv.getName() + " = " + value);
+                if (! PV.isDisconnected(value))
+                    updates.countDown();
+            });
+
+            final boolean got_value = updates.await(5, TimeUnit.SECONDS);
+            sub.dispose();
+            PVPool.releasePV(pv);
+
+            assertTrue(got_value);
+        }
+
+        // Try again with local PV that does not change
+        {
+            final PV pv = PVPool.getPV("=`loc://constant(42)`");
+            final CountDownLatch updates = new CountDownLatch(1);
+            final Disposable sub = pv.onValueEvent().subscribe(value ->
+            {
+                System.out.println(pv.getName() + " = " + value);
+                if (! PV.isDisconnected(value))
+                    updates.countDown();
+            });
+
+            final boolean got_value = updates.await(5, TimeUnit.SECONDS);
+            sub.dispose();
+            PVPool.releasePV(pv);
+
+            assertTrue(got_value);
+        }
     }
 }

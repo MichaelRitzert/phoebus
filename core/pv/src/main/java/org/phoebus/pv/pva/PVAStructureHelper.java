@@ -47,9 +47,15 @@ import org.epics.vtype.VStringArray;
 import org.epics.vtype.VTable;
 import org.epics.vtype.VType;
 
+/** Helper for handling 'structure' type PVA data */
 @SuppressWarnings("nls")
 public class PVAStructureHelper
 {
+    /** @param struct Structure
+     *  @param name_helper {@link PVNameHelper}
+     *  @return Decoded VType
+     *  @throws Exception on error
+     */
     public static VType getVType(final PVAStructure struct, final PVNameHelper name_helper) throws Exception
     {
         PVAStructure actual = struct;
@@ -63,29 +69,28 @@ public class PVAStructureHelper
                 actual = (PVAStructure) field;
             else if (field instanceof PVANumber)
                 return Decoders.decodeNumber(struct, (PVANumber) field);
+            else if (field instanceof PVAStructureArray)
+            {
+                if (elementIndex.isPresent())
+                {
+                    actual = ((PVAStructureArray) field).get()[elementIndex.get()];
+                }
+            }
             else if (field instanceof PVAArray)
-                return Decoders.decodeArray(struct, (PVAArray) field);
+            {
+                if (elementIndex.isPresent())
+                {
+                    return decodeNTArray(struct, elementIndex.get());
+                }
+                else
+                {
+                    return Decoders.decodeArray(struct, (PVAArray) field);
+                }
+            }
             else if (field instanceof PVAString)
                 return Decoders.decodeString(struct, (PVAString) field);
         }
 
-        // Handle element references in arrays
-        if (elementIndex.isPresent())
-        {
-            final PVAData field = struct.get(name_helper.getField());
-            if (field instanceof PVAStructureArray)
-            {
-                actual = ((PVAStructureArray) field).get()[elementIndex.get()];
-            }
-            else if(field instanceof PVAArray)
-            {
-                return decodeNTArray(actual, elementIndex.get());
-            }
-            else
-            {
-                throw new Exception("Expected struct array for field " + name_helper.getField() + ", got " + struct);
-            }
-        }
         // Handle normative types
         String type = actual.getStructureName();
         if (type.startsWith("epics:nt/"))
@@ -147,6 +152,8 @@ public class PVAStructureHelper
     {
         if (field instanceof PVANumber)
             return Decoders.decodeNumber(struct, (PVANumber) field);
+        if (field instanceof PVABool)
+            return Decoders.decodeBool(struct, (PVABool) field);
         if (field instanceof PVAString)
             return Decoders.decodeString(struct, (PVAString) field);
         return null;

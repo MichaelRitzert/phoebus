@@ -10,6 +10,7 @@ package org.csstudio.display.builder.model.widgets;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propFile;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propHorizontal;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propMacros;
+import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propTransparent;
 
 import java.util.Arrays;
 import java.util.List;
@@ -35,6 +36,7 @@ import org.phoebus.framework.macros.Macros;
 @SuppressWarnings("nls")
 public class TemplateInstanceWidget extends VisibleWidget
 {
+    /** Default size */
     public static final int DEFAULT_WIDTH = 400,
                             DEFAULT_HEIGHT = 300;
 
@@ -59,12 +61,16 @@ public class TemplateInstanceWidget extends VisibleWidget
     /** Structure for one instance */
     public static class InstanceProperty extends StructuredWidgetProperty
     {
+        /** @param widget Widget
+         *  @param index Instance index 0, 1, ...
+         */
         public InstanceProperty(final Widget widget, final int index)
         {
             super(propInstance, widget,
                   Arrays.asList(propMacros.createProperty(widget, new Macros())
                                ));
         }
+        /** @return Macros for instance */
         public WidgetProperty<Macros>       macros()  { return getElement(0); }
     }
 
@@ -96,6 +102,7 @@ public class TemplateInstanceWidget extends VisibleWidget
             }
         };
 
+    /** 'embedded_model': Holds expanded instances at runtime */
     public static final WidgetPropertyDescriptor<DisplayModel> runtimeModel =
         new WidgetPropertyDescriptor<>(WidgetPropertyCategory.RUNTIME, "embedded_model", "Embedded Model")
         {
@@ -122,8 +129,9 @@ public class TemplateInstanceWidget extends VisibleWidget
     private volatile WidgetProperty<Integer> gap;
     private volatile WidgetProperty<Integer> wrap_count;
     private volatile WidgetProperty<DisplayModel> embedded_model;
+    private volatile WidgetProperty<Boolean> transparent;
 
-
+    /** Constructor */
     public TemplateInstanceWidget()
     {
         super(WIDGET_DESCRIPTOR.getType(), DEFAULT_WIDTH, DEFAULT_HEIGHT);
@@ -139,6 +147,7 @@ public class TemplateInstanceWidget extends VisibleWidget
         properties.add(gap = propGap.createProperty(this, 10));
         properties.add(wrap_count = propWrapCount.createProperty(this, 0));
         properties.add(embedded_model = runtimeModel.createProperty(this, null));
+        properties.add(transparent = propTransparent.createProperty(this, false));
     }
 
     /** @return 'file' property */
@@ -175,5 +184,10 @@ public class TemplateInstanceWidget extends VisibleWidget
     public WidgetProperty<DisplayModel> runtimePropEmbeddedModel()
     {
         return embedded_model;
+    }
+
+    /** @return The 'transparent' property of the widget instances. */
+    public WidgetProperty<Boolean> propTransparent(){
+        return transparent;
     }
 }

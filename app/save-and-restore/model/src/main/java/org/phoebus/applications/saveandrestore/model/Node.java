@@ -1,4 +1,4 @@
-/** 
+/**
  * Copyright (C) 2018 European Spallation Source ERIC.
  *
  * This program is free software; you can redistribute it and/or
@@ -18,6 +18,7 @@
 
 package org.phoebus.applications.saveandrestore.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -28,38 +29,21 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.ToString;
-
-@Builder
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@ToString
 @JsonIgnoreProperties(ignoreUnknown = true)
 /**
  * Class representing a node in a tree structure maintained by the save-and-restore service. Node types are
  * defined in enum {@link NodeType}.
- * 
- * The builder pattern supported by Lombok can be used to instantiate objects. The nodeType of a
- * Node object defaults to {@link NodeType#FOLDER}.
+ *
  * @author georgweiss
  *
  */
-public class Node implements Comparable<Node>{
+public class Node implements Comparable<Node>, Serializable {
 
 	private int id;
-	@Builder.Default
-	private final String uniqueId = UUID.randomUUID().toString();
+	private String uniqueId = UUID.randomUUID().toString();
 	private String name;
 	private Date created;
 	private Date lastModified;
-	@Builder.Default
 	private NodeType nodeType = NodeType.FOLDER;
 	private String userName;
 	private Map<String, String> properties;
@@ -69,20 +53,92 @@ public class Node implements Comparable<Node>{
 	 * Do not change!!!
 	 */
 	public static final int ROOT_NODE_ID = 0;
-	
+
+	public int getId() {
+		return id;
+	}
+
+	public void setId(int id) {
+		this.id = id;
+	}
+
+	public void setUniqueId(String uniqueId) {
+		this.uniqueId = uniqueId;
+	}
+
+	public String getUniqueId() {
+		return uniqueId;
+	}
+
+	public String getName() {
+		return name;
+	}
+
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	public Date getCreated() {
+		return created;
+	}
+
+	public void setCreated(Date created) {
+		this.created = created;
+	}
+
+	public Date getLastModified() {
+		return lastModified;
+	}
+
+	public void setLastModified(Date lastModified) {
+		this.lastModified = lastModified;
+	}
+
+	public NodeType getNodeType() {
+		return nodeType;
+	}
+
+	public void setNodeType(NodeType nodeType) {
+		this.nodeType = nodeType;
+	}
+
+	public String getUserName() {
+		return userName;
+	}
+
+	public void setUserName(String userName) {
+		this.userName = userName;
+	}
+
+	public Map<String, String> getProperties() {
+		return properties;
+	}
+
+	public void setProperties(Map<String, String> properties) {
+		this.properties = properties;
+	}
+
+	public List<Tag> getTags() {
+		return tags;
+	}
+
+	public void setTags(List<Tag> tags) {
+		this.tags = tags;
+	}
+
 	public void putProperty(String key, String value) {
 		if(properties == null) {
 			properties = new HashMap<>();
 		}
 		properties.put(key,  value);
 	}
-	
+
 	public void removeProperty(String key) {
 		if(properties != null) {
 			properties.remove(key);
 		}
 	}
-	
+
 	public String getProperty(String key) {
 		if(properties == null) {
 			return null;
@@ -91,8 +147,8 @@ public class Node implements Comparable<Node>{
 	}
 
 	public void addTag(Tag tag) {
-	    if (tags == null) {
-	    	tags = new ArrayList<>();
+		if (tags == null) {
+			tags = new ArrayList<>();
 		}
 
 		if (tags.stream().noneMatch(item -> item.getName().equals(tag.getName()))) {
@@ -126,7 +182,7 @@ public class Node implements Comparable<Node>{
 	public int hashCode() {
 		return Objects.hash(nodeType, uniqueId);
 	}
-	
+
 	/**
 	 * Implements strategy where folders are sorted before configurations (save sets), and
 	 * equal node types are sorted alphabetically.
@@ -136,7 +192,7 @@ public class Node implements Comparable<Node>{
 	 */
 	@Override
 	public int compareTo(Node other) {
-		
+
 		if(nodeType.equals(NodeType.FOLDER) && other.getNodeType().equals(NodeType.CONFIGURATION)){
 			return -1;
 		}
@@ -145,6 +201,82 @@ public class Node implements Comparable<Node>{
 		}
 		else{
 			return getName().compareTo(other.getName());
+		}
+	}
+
+	public static Node clone(Node nodeToClone){
+		Node clonedNode = new Node();
+		clonedNode.setNodeType(nodeToClone.getNodeType());
+		clonedNode.setUserName(nodeToClone.getUserName());
+		Date now = new Date();
+		clonedNode.setLastModified(now);
+		clonedNode.setCreated(now);
+		clonedNode.setName(nodeToClone.getName());
+		clonedNode.setProperties(nodeToClone.getProperties());
+		clonedNode.setTags(nodeToClone.getTags());
+
+		return clonedNode;
+	}
+
+	public static Builder builder(){
+		return new Builder();
+	}
+
+	public static class Builder{
+
+		private Node node;
+
+		private Builder(){
+			node = new Node();
+		}
+
+		public Builder id(int id){
+			node.setId(id);
+			return this;
+		}
+
+		public Builder uniqueId(String uniqueId){
+			node.setUniqueId(uniqueId);
+			return this;
+		}
+
+		public Builder name(String name){
+			node.setName(name);
+			return this;
+		}
+
+		public Builder userName(String userName){
+			node.setUserName(userName);
+			return this;
+		}
+
+		public Builder created(Date created){
+			node.setCreated(created);
+			return this;
+		}
+
+		public Builder lastModified(Date lastModified){
+			node.setLastModified(lastModified);
+			return this;
+		}
+
+		public Builder nodeType(NodeType nodeType){
+			node.setNodeType(nodeType);
+			return this;
+		}
+
+		public Builder properties(Map<String, String> properties){
+			node.setProperties(properties);
+			return this;
+		}
+
+		public Builder tags(List<Tag> tags){
+			node.setTags(tags);
+			return this;
+		}
+
+		public Node build(){
+			return node;
 		}
 	}
 }

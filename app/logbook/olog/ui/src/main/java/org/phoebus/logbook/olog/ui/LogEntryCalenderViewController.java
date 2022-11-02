@@ -4,25 +4,26 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
-import javafx.collections.MapChangeListener;
-import javafx.collections.ObservableMap;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.TextField;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.Callback;
 import javafx.util.Duration;
+import javafx.util.StringConverter;
 import jfxtras.scene.control.agenda.Agenda;
 import jfxtras.scene.control.agenda.Agenda.Appointment;
 import jfxtras.scene.control.agenda.Agenda.AppointmentGroup;
@@ -30,15 +31,14 @@ import jfxtras.scene.control.agenda.Agenda.AppointmentImplLocal;
 import org.phoebus.framework.nls.NLS;
 import org.phoebus.logbook.LogClient;
 import org.phoebus.logbook.LogEntry;
-import org.phoebus.ui.time.TimeRelativeIntervalPane;
-import org.phoebus.util.time.TimeParser;
-import org.phoebus.util.time.TimeRelativeInterval;
-import org.phoebus.util.time.TimestampFormats;
+import org.phoebus.logbook.SearchResult;
+import org.phoebus.logbook.olog.ui.query.OlogQuery;
+import org.phoebus.logbook.olog.ui.query.OlogQueryManager;
+import org.phoebus.ui.dialog.ExceptionDetailsErrorDialog;
 
 import java.net.URL;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +49,6 @@ import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
-
-import static org.phoebus.logbook.olog.ui.LogbookQueryUtil.Keys;
-import static org.phoebus.ui.time.TemporalAmountPane.Type.TEMPORAL_AMOUNTS_AND_NOW;
 
 /**
  * A controller for a log entry table with a collapsible advance search section.
@@ -67,7 +64,7 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
     @FXML
     Button search;
     @FXML
-    TextField query;
+    ComboBox<OlogQuery> query;
 
     // elements associated with the various search
     @FXML
@@ -75,10 +72,6 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
 
     // Model
     List<LogEntry> logEntries;
-
-    // Search parameters
-    ObservableMap<Keys, String> searchParameters;
-
 
     @FXML
     private AnchorPane agendaPane;
@@ -92,14 +85,27 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
     @FXML
     private AdvancedSearchViewController advancedSearchViewController;
 
-    public LogEntryCalenderViewController(LogClient logClient) {
+    private final OlogQueryManager ologQueryManager;
+    private final ObservableList<OlogQuery> ologQueries = FXCollections.observableArrayList();
+    private SearchParameters searchParameters;
+
+    public LogEntryCalenderViewController(LogClient logClient, OlogQueryManager ologQueryManager, SearchParameters searchParameters) {
         setClient(logClient);
+        this.ologQueryManager = ologQueryManager;
+        this.searchParameters = searchParameters;
     }
 
     @FXML
     public void initialize() {
 
-        resize.setText("<");
+        advancedSearchViewController.setSearchCallback(this::search);
+        configureComboBox();
+        // Set the search parameters in the advanced search controller so that it operates on the same object.
+        ologQueries.setAll(ologQueryManager.getQueries());
+
+        searchParameters.addListener((observable, oldValue, newValue) -> {
+            query.getEditor().setText(newValue);
+        });
 
         agenda = new Agenda();
         agenda.setEditAppointmentCallback(new Callback<Agenda.Appointment, Void>() {
@@ -123,11 +129,11 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
                     loader.setControllerFactory(clazz -> {
                         try {
                             if (clazz.isAssignableFrom(SingleLogEntryDisplayController.class)) {
-                                return clazz.getConstructor(LogClient.class).newInstance(getClient());
-                            } else if (clazz.isAssignableFrom(AttachmentsPreviewController.class)) {
+                                return clazz.getConstructor(LogClient.class).newInstance(client);
+                            } else if (clazz.isAssignableFrom(AttachmentsViewController.class)) {
                                 return clazz.getConstructor().newInstance();
                             } else if (clazz.isAssignableFrom(LogEntryDisplayController.class)) {
-                                return clazz.getConstructor(LogClient.class).newInstance(getClient());
+                                return clazz.getConstructor().newInstance();
                             } else if (clazz.isAssignableFrom(LogPropertiesController.class)) {
                                 return clazz.getConstructor().newInstance();
                             }
@@ -173,72 +179,23 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
         AnchorPane.setRightAnchor(agenda, 6.0);
         agendaPane.getChildren().add(agenda);
 
-        searchParameters = FXCollections.observableHashMap();
+        query.itemsProperty().bind(new SimpleObjectProperty<>(ologQueries));
 
-        LogbookQueryUtil.parseQueryString(LogbookUIPreferences.default_logbook_query).entrySet().stream().forEach(entry -> {
-            searchParameters.put(Keys.findKey(entry.getKey()), entry.getValue());
-        });
-        advancedSearchViewController.setSearchParameters(searchParameters);
-
-
-        searchParameters.addListener(new MapChangeListener<Keys, String>() {
-            @Override
-            public void onChanged(Change<? extends Keys, ? extends String> change) {
-                Platform.runLater(() -> {
-                    query.setText(searchParameters.entrySet().stream().sorted(Map.Entry.comparingByKey()).map((e) -> {
-                        return e.getKey().getName().trim() + "=" + e.getValue().trim();
-                    }).collect(Collectors.joining("&")));
-                });
+        query.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) {
+                // Query set -> search is triggered!
+                query.setValue(new OlogQuery(query.getEditor().getText()));
             }
         });
+        query.getEditor().setText(ologQueries.get(0).getQuery());
+        // Query set -> search is triggered!
+        query.getSelectionModel().select(ologQueries.get(0));
 
-        query.setText(searchParameters.entrySet().stream().sorted(Map.Entry.comparingByKey()).map((e) -> {
-            return e.getKey().getName().trim() + "=" + e.getValue().trim();
-        }).collect(Collectors.joining("&")));
+        resize.setText(">");
 
-        VBox timeBox = new VBox();
+        search.disableProperty().bind(searchInProgress);
 
-        TimeRelativeIntervalPane timeSelectionPane = new TimeRelativeIntervalPane(TEMPORAL_AMOUNTS_AND_NOW);
-
-        // TODO needs to be initialized from the values in the search parameters
-        TimeRelativeInterval initial = TimeRelativeInterval.of(java.time.Duration.ofHours(8), java.time.Duration.ZERO);
-        timeSelectionPane.setInterval(initial);
-
-        HBox hbox = new HBox();
-        hbox.setSpacing(5);
-        hbox.setAlignment(Pos.CENTER_RIGHT);
-        Button apply = new Button();
-        apply.setText("Apply");
-        apply.setPrefWidth(80);
-        apply.setOnAction((event) -> {
-            Platform.runLater(() -> {
-                TimeRelativeInterval interval = timeSelectionPane.getInterval();
-                if (interval.isStartAbsolute()) {
-                    searchParameters.put(Keys.STARTTIME,
-                            TimestampFormats.MILLI_FORMAT.format(interval.getAbsoluteStart().get()));
-                } else {
-                    searchParameters.put(Keys.STARTTIME, TimeParser.format(interval.getRelativeStart().get()));
-                }
-                if (interval.isEndAbsolute()) {
-                    searchParameters.put(Keys.ENDTIME,
-                            TimestampFormats.MILLI_FORMAT.format(interval.getAbsoluteEnd().get()));
-                } else {
-                    searchParameters.put(Keys.ENDTIME, TimeParser.format(interval.getRelativeEnd().get()));
-                }
-            });
-        });
-        Button cancel = new Button();
-        cancel.setText("Cancel");
-        cancel.setPrefWidth(80);
-        hbox.getChildren().addAll(apply, cancel);
-        timeBox.getChildren().addAll(timeSelectionPane, hbox);
-
-        // Bind ENTER key press to search
-        query.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                search();
-            }
-        });
+        search();
     }
 
     // Keeps track of when the animation is active. Multiple clicks will be ignored
@@ -248,57 +205,63 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
     @FXML
     public void resize() {
         if (!moving.compareAndExchangeAcquire(false, true)) {
-            if (resize.getText().equals(">")) {
+            if (resize.getText().equals("<")) {
                 Duration cycleDuration = Duration.millis(400);
                 KeyValue kv = new KeyValue(advancedSearchViewController.getPane().minWidthProperty(), 0);
                 KeyValue kv2 = new KeyValue(advancedSearchViewController.getPane().maxWidthProperty(), 0);
                 Timeline timeline = new Timeline(new KeyFrame(cycleDuration, kv, kv2));
                 timeline.play();
                 timeline.setOnFinished(event -> {
-                    resize.setText("<");
+                    resize.setText(">");
                     moving.set(false);
+                    query.disableProperty().set(false);
+                    //advancedSearchViewController.updateSearchParametersFromInput();
+                    search();
                 });
             } else {
+                searchParameters.setQuery(query.getEditor().getText());
                 Duration cycleDuration = Duration.millis(400);
-                double width = ViewSearchPane.getWidth() / 3;
+                double width = ViewSearchPane.getWidth() / 4;
                 KeyValue kv = new KeyValue(advancedSearchViewController.getPane().minWidthProperty(), width);
                 KeyValue kv2 = new KeyValue(advancedSearchViewController.getPane().prefWidthProperty(), width);
                 Timeline timeline = new Timeline(new KeyFrame(cycleDuration, kv, kv2));
                 timeline.play();
                 timeline.setOnFinished(event -> {
-                    resize.setText(">");
+                    resize.setText("<");
                     moving.set(false);
+                    query.disableProperty().set(true);
                 });
             }
         }
     }
 
     @FXML
-    void updateQuery() {
-        Arrays.asList(query.getText().split("&")).forEach(s -> {
-            String key = s.split("=")[0];
-            for (Keys k : Keys.values()) {
-                if (k.getName().equals(key)) {
-                    searchParameters.put(k, s.split("=")[1]);
-                }
-            }
-        });
-    }
-
-    @FXML
     public void search() {
-        // parse the various time representations to Instant
-        super.search(LogbookQueryUtil.parseQueryString(query.getText()), null);
-    }
+        String queryString = query.getEditor().getText();
+        Map<String, String> params =
+                LogbookQueryUtil.parseHumanReadableQueryString(ologQueryManager.getOrAddQuery(queryString).getQuery());
 
-    public void setQuery(String parsedQuery) {
-        query.setText(parsedQuery);
-        updateQuery();
-        search();
+        logger.log(Level.INFO, "Single search: " + queryString);
+        search(params,
+                searchResult1 -> {
+                    searchInProgress.set(false);
+                    setSearchResult(searchResult1);
+                    logger.log(Level.INFO, "Starting periodic search: " + queryString);
+                    periodicSearch(params, searchResult -> setSearchResult(searchResult));
+                    List<OlogQuery> queries = ologQueryManager.getQueries();
+                    Platform.runLater(() -> {
+                        ologQueries.setAll(queries);
+                        query.getSelectionModel().select(ologQueries.get(0));
+                    });
+                },
+                (msg, ex) -> {
+                    searchInProgress.set(false);
+                    ExceptionDetailsErrorDialog.openError("Logbook Search Error", ex.getMessage(), ex);
+                });
     }
 
     public String getQuery() {
-        return query.getText();
+        return query.getValue().getQuery();
     }
 
     @Override
@@ -339,16 +302,78 @@ public class LogEntryCalenderViewController extends LogbookSearchController {
             }
 
         }));
-        agenda.appointments().clear();
-        agenda.appointments().setAll(map.keySet());
+        Platform.runLater(() -> {
+            agenda.appointments().clear();
+            agenda.appointments().setAll(map.keySet());
+        });
     }
 
     private List<String> getLogbookNames() {
         try {
-            return getClient().listLogbooks().stream().map(l -> l.getName()).collect(Collectors.toList());
+            return client.listLogbooks().stream().map(l -> l.getName()).collect(Collectors.toList());
         } catch (Exception e) {
             logger.log(Level.INFO, "Unable to retireve logbook names", e);
             return null;
         }
+    }
+
+    private void setSearchResult(SearchResult searchResult) {
+        setLogs(searchResult.getLogs());List<OlogQuery> queries = ologQueryManager.getQueries();
+        Platform.runLater(() -> {
+            ologQueries.setAll(queries);
+            // Top-most query is the one used in the search.
+            query.getSelectionModel().select(ologQueries.get(0));
+            // Add the listener
+        });
+    }
+
+    private void configureComboBox() {
+        Font defaultQueryFont = Font.font("Liberation Sans", FontWeight.BOLD, 12);
+        Font defaultQueryFontRegular = Font.font("Liberation Sans", FontWeight.NORMAL, 12);
+        query.setVisibleRowCount(OlogQueryManager.getInstance().getQueryListSize());
+        // Needed to customize item rendering, e.g. default query rendered in bold.
+        query.setCellFactory(
+                new Callback<>() {
+                    @Override
+                    public ListCell<OlogQuery> call(ListView<OlogQuery> param) {
+                        final ListCell<OlogQuery> cell = new ListCell<>() {
+                            @Override
+                            public void updateItem(OlogQuery item,
+                                                   boolean empty) {
+                                super.updateItem(item, empty);
+                                if (item != null) {
+                                    setText(item.getQuery().isEmpty() ? "<empty>" : item.getQuery());
+                                    if (item.isDefaultQuery()) {
+                                        setFont(defaultQueryFont);
+                                    } else {
+                                        setFont(defaultQueryFontRegular);
+                                    }
+                                } else {
+                                    setText(null);
+                                }
+                            }
+                        };
+                        return cell;
+                    }
+                });
+
+        // This is needed for the "editor" part of the ComboBox
+        query.setConverter(
+                new StringConverter<>() {
+                    @Override
+                    public String toString(OlogQuery query) {
+                        if (query == null) {
+                            return "";
+                        } else {
+                            return query.getQuery();
+                        }
+                    }
+
+                    @Override
+                    public OlogQuery fromString(String s) {
+                        return new OlogQuery(s);
+                    }
+                });
+
     }
 }

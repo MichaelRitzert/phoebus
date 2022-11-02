@@ -20,17 +20,18 @@ package org.phoebus.logbook.olog.ui;
 
 import com.google.common.base.Strings;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.collections.MapChangeListener;
-import javafx.collections.ObservableMap;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -38,18 +39,17 @@ import javafx.scene.layout.VBox;
 import org.phoebus.logbook.LogClient;
 import org.phoebus.logbook.Logbook;
 import org.phoebus.logbook.Tag;
+import org.phoebus.ui.dialog.ListSelectionPopOver;
 import org.phoebus.ui.dialog.PopOver;
 import org.phoebus.ui.time.TimeRelativeIntervalPane;
 import org.phoebus.util.time.TimeParser;
 import org.phoebus.util.time.TimeRelativeInterval;
 import org.phoebus.util.time.TimestampFormats;
 
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -84,35 +84,73 @@ public class AdvancedSearchViewController {
 
     @FXML
     TextField searchLogbooks;
-    PopOver logbookSearchPopover;
+    ListSelectionPopOver logbookSearchPopover;
 
     @FXML
     ComboBox<String> levelSelector;
 
     @FXML
     TextField searchTags;
-    PopOver tagSearchPopover;
+    ListSelectionPopOver tagSearchPopover;
 
     private final LogClient logClient;
-
-    private ListSelectionController tagController;
-    private ListSelectionController logbookController;
-
-    // Search parameters
-    ObservableMap<Keys, String> searchParameters;
-
-    List<String> logbookNames;
-    List<String> tagNames;
 
     @FXML
     private AnchorPane advancedSearchPane;
 
-    public AdvancedSearchViewController(LogClient logClient) {
+    @FXML
+    private RadioButton sortDescRadioButton;
+
+    @FXML
+    private RadioButton sortAscRadioButton;
+
+    @FXML
+    private TextField attachmentTypes;
+
+    private SearchParameters searchParameters;
+
+    private final SimpleBooleanProperty sortAscending = new SimpleBooleanProperty(false);
+    private final SimpleBooleanProperty requireAttachments = new SimpleBooleanProperty(false);
+
+    private Runnable searchCallback = () -> {
+        throw new IllegalStateException("Search callback is not set on AdvancedSearchViewConroller!");
+    };
+
+    public AdvancedSearchViewController(LogClient logClient, SearchParameters searchParameters) {
         this.logClient = logClient;
+        this.searchParameters = searchParameters;
+    }
+
+    public void setSearchCallback(Runnable searchCallback) {
+        this.searchCallback = searchCallback;
     }
 
     @FXML
     public void initialize() {
+
+        searchTitle.textProperty().bindBidirectional(this.searchParameters.titleProperty());
+        searchTitle.setOnKeyReleased(this::searchOnEnter);
+        searchText.textProperty().bindBidirectional(this.searchParameters.textProperty());
+        searchText.setOnKeyReleased(this::searchOnEnter);
+        searchAuthor.textProperty().bindBidirectional(this.searchParameters.authorProperty());
+        searchAuthor.setOnKeyReleased(this::searchOnEnter);
+        levelSelector.valueProperty().bindBidirectional(this.searchParameters.levelProperty());
+        levelSelector.setOnAction(e -> searchCallback.run());
+        searchTags.textProperty().bindBidirectional(this.searchParameters.tagsProperty());
+        searchParameters.tagsProperty().addListener(searchOnTextChange);
+        searchLogbooks.textProperty().bindBidirectional(this.searchParameters.logbooksProperty());
+        searchParameters.logbooksProperty().addListener(searchOnTextChange);
+        startTime.textProperty().bindBidirectional(this.searchParameters.startTimeProperty());
+        startTime.setOnKeyReleased(this::searchOnEnter);
+        endTime.textProperty().bindBidirectional(this.searchParameters.endTimeProperty());
+        endTime.setOnKeyReleased(this::searchOnEnter);
+        searchParameters.addListener((observable, oldValue, newValue) -> {
+            updateControls(newValue);
+        });
+        sortAscending.addListener(searchOnSortChange);
+
+        attachmentTypes.textProperty().bindBidirectional(this.searchParameters.attachmentsProperty());
+        attachmentTypes.setOnKeyReleased(this::searchOnEnter);
 
         levelLabel.setText(LogbookUIPreferences.level_field_name);
 
@@ -137,19 +175,18 @@ public class AdvancedSearchViewController {
             Platform.runLater(() -> {
                 TimeRelativeInterval interval = timeSelectionPane.getInterval();
                 if (interval.isStartAbsolute()) {
-                    searchParameters.put(Keys.STARTTIME,
-                            TimestampFormats.MILLI_FORMAT.format(interval.getAbsoluteStart().get()));
+                    searchParameters.startTimeProperty().setValue(TimestampFormats.MILLI_FORMAT.format(interval.getAbsoluteStart().get()));
                 } else {
-                    searchParameters.put(Keys.STARTTIME, TimeParser.format(interval.getRelativeStart().get()));
+                    searchParameters.startTimeProperty().setValue(TimeParser.format(interval.getRelativeStart().get()));
                 }
                 if (interval.isEndAbsolute()) {
-                    searchParameters.put(Keys.ENDTIME,
-                            TimestampFormats.MILLI_FORMAT.format(interval.getAbsoluteEnd().get()));
+                    searchParameters.endTimeProperty().setValue(TimestampFormats.MILLI_FORMAT.format(interval.getAbsoluteEnd().get()));
                 } else {
-                    searchParameters.put(Keys.ENDTIME, TimeParser.format(interval.getRelativeEnd().get()));
+                    searchParameters.endTimeProperty().setValue(TimeParser.format(interval.getRelativeEnd().get()));
                 }
                 if (timeSearchPopover.isShowing())
                     timeSearchPopover.hide();
+                searchCallback.run();
             });
         });
         Button cancel = new Button();
@@ -172,8 +209,6 @@ public class AdvancedSearchViewController {
                     }
                 });
 
-
-
         endTime.focusedProperty().addListener(
                 (ObservableValue<? extends Boolean> arg0, Boolean oldPropertyValue, Boolean newPropertyValue) -> {
                     if (newPropertyValue) {
@@ -183,66 +218,50 @@ public class AdvancedSearchViewController {
                     }
                 });
 
-        FXMLLoader logbookSelectionLoader = new FXMLLoader();
-        logbookSelectionLoader.setLocation(this.getClass().getResource("ListSelection.fxml"));
-        try {
-            logbookSelectionLoader.load();
-            logbookController = logbookSelectionLoader.getController();
-            logbookController.setOnApply((List<String> t) -> {
-                Platform.runLater(() -> {
-                    if (t.isEmpty()) {
-                        searchParameters.remove(Keys.LOGBOOKS);
-                    } else {
-                        searchParameters.put(Keys.LOGBOOKS, t.stream().collect(Collectors.joining(",")));
+        logbookSearchPopover = ListSelectionPopOver.create(
+                (logbooks, popover) -> {
+                    String logbooksValue = String.join(",", logbooks);
+                    searchParameters.logbooksProperty().setValue(logbooksValue);
+                    if (popover.isShowing()) {
+                        popover.hide();
                     }
-                    if (logbookSearchPopover.isShowing())
-                        logbookSearchPopover.hide();
-                });
-                return true;
-            });
-            logbookController.setOnCancel((List<String> t) -> {
-                if (logbookSearchPopover.isShowing())
-                    logbookSearchPopover.hide();
-                return true;
-            });
-            logbookSearchPopover = new PopOver(logbookSelectionLoader.getRoot());
-        } catch (IOException e) {
-            logger.log(Level.WARNING, "failed to open logbook search dialog", e);
-        }
+                },
+                (logbooks, popover) -> {
+                    if (popover.isShowing()) {
+                        popover.hide();
+                    }
+                }
+        );
 
-        FXMLLoader tagSelectionLoader = new FXMLLoader();
-        tagSelectionLoader.setLocation(this.getClass().getResource("ListSelection.fxml"));
-        try {
-            tagSelectionLoader.load();
-            tagController = tagSelectionLoader.getController();
-            tagController.setOnApply((List<String> t) -> {
-                Platform.runLater(() -> {
-                    if (t.isEmpty()) {
-                        searchParameters.remove(Keys.TAGS);
-                    } else {
-                        searchParameters.put(Keys.TAGS, t.stream().collect(Collectors.joining(",")));
+        tagSearchPopover = ListSelectionPopOver.create(
+                (tags, popover) -> {
+                    String tagsValue = String.join(",", tags);
+                    searchParameters.tagsProperty().setValue(tagsValue);
+                    if (popover.isShowing()) {
+                        popover.hide();
                     }
-                    if (tagSearchPopover.isShowing())
-                        tagSearchPopover.hide();
-                });
-                return true;
-            });
-            tagController.setOnCancel((List<String> t) -> {
-                if (tagSearchPopover.isShowing())
-                    tagSearchPopover.hide();
-                return true;
-            });
-            tagSearchPopover = new PopOver(tagSelectionLoader.getRoot());
-        } catch (IOException e) {
-            logger.log(Level.WARNING, "failed to open tag search dialog", e);
-        }
+                },
+                (tags, popover) -> {
+                    if (popover.isShowing()) {
+                        popover.hide();
+                    }
+                }
+        );
 
         searchTags.setOnMouseClicked(mouseEvent -> {
             if (tagSearchPopover.isShowing()) {
                 tagSearchPopover.hide();
             } else {
-                tagNames = logClient.listTags().stream().map(Tag::getName).sorted().collect(Collectors.toList());
-                tagController.setAvailable(tagNames);
+                List<String> selectedTags = Arrays.stream( searchParameters.tagsProperty().getValueSafe().split(","))
+                        .map(String::trim)
+                        .filter(it -> !it.isEmpty())
+                        .collect(Collectors.toList());
+                List<String> availableTags = logClient.listTags().stream()
+                        .map(Tag::getName)
+                        .sorted()
+                        .collect(Collectors.toList());
+                tagSearchPopover.setAvailable(availableTags, selectedTags);
+                tagSearchPopover.setSelected(selectedTags);
                 tagSearchPopover.show(searchTags);
             }
         });
@@ -251,61 +270,32 @@ public class AdvancedSearchViewController {
             if (logbookSearchPopover.isShowing()) {
                 logbookSearchPopover.hide();
             } else {
-                logbookNames = logClient.listLogbooks().stream().map(Logbook::getName).sorted().collect(Collectors.toList());
-                logbookController.setAvailable(logbookNames);
+                List<String> selectedLogbooks = Arrays.stream( searchParameters.logbooksProperty().getValueSafe().split(","))
+                        .map(String::trim)
+                        .filter(it -> !it.isEmpty())
+                        .collect(Collectors.toList());
+                List<String> availableLogbooks = logClient.listLogbooks().stream()
+                        .map(Logbook::getName)
+                        .sorted()
+                        .collect(Collectors.toList());
+                logbookSearchPopover.setAvailable(availableLogbooks, selectedLogbooks);
+                logbookSearchPopover.setSelected(selectedLogbooks);
                 logbookSearchPopover.show(searchLogbooks);
-            }
-        });
-
-        searchText.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue.isEmpty()) {
-                searchParameters.remove(Keys.SEARCH);
-            } else {
-                searchParameters.put(Keys.SEARCH, newValue);
-            }
-        });
-
-        searchAuthor.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue.isEmpty()) {
-                searchParameters.remove(Keys.AUTHOR);
-            } else {
-                searchParameters.put(Keys.AUTHOR, newValue);
-            }
-        });
-
-        searchTitle.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue.isEmpty()) {
-                searchParameters.remove(Keys.TITLE);
-            } else {
-                searchParameters.put(Keys.TITLE, newValue);
             }
         });
 
         List<String> levelList = logClient.listLevels().stream().collect(Collectors.toList());
         levelSelector.getItems().add("");
         levelSelector.getItems().addAll(levelList);
-    }
 
-    @FXML
-    public void setLevel() {
-        if (levelSelector.getSelectionModel().getSelectedItem().isEmpty()) {
-            searchParameters.remove(Keys.LEVEL);
-        } else {
-            searchParameters.put(Keys.LEVEL, levelSelector.getSelectionModel().getSelectedItem());
-        }
-    }
+        sortAscending.addListener((observable, oldValue, newValue) -> {
+            sortDescRadioButton.selectedProperty().set(!newValue);
+            sortAscRadioButton.selectedProperty().set(newValue);
+        });
 
-    public void setSearchParameters(ObservableMap<Keys, String> params) {
-        searchParameters = params;
-        searchParameters.addListener((MapChangeListener<Keys, String>) change -> Platform.runLater(() -> {
-            searchLogbooks.setText(searchParameters.get(Keys.LOGBOOKS));
-            searchTags.setText(searchParameters.get(Keys.TAGS));
-            String levelValue = searchParameters.get(Keys.LEVEL);
-            levelSelector.getSelectionModel().select(levelValue == null ? "" : levelValue);
-        }));
+        sortDescRadioButton.setOnAction(ae -> sortAscending.set(false));
 
-        startTime.textProperty().bind(Bindings.valueAt(searchParameters, Keys.STARTTIME));
-        endTime.textProperty().bind(Bindings.valueAt(searchParameters, Keys.ENDTIME));
+        sortAscRadioButton.setOnAction(ae -> sortAscending.set(true));
     }
 
     public AnchorPane getPane() {
@@ -313,18 +303,11 @@ public class AdvancedSearchViewController {
     }
 
     /**
-     * Updates the search parameters map based on the query string in the text input field. The purpose is to:
-     * to populate the UI elements of the advanced search view using the parameter values inf the query string.
-     * At the same time some validation is applied to the level, logbooks and tags parameters. For instance:
-     * any invalid logbook name specified by user in the query string will be removed from the list of "selected"
-     * logbooks.
-     * <p>
-     * NOTE: Since this method updates the model, and since the query string text input field is updated based
-     * on this model, as a side effect this method may change the text entered by user.
+     * Updates non-text field controls so that search parameter values are correctly rendered.
      *
      * @param queryString
      */
-    public void updateSearchParamsFromQueryString(String queryString) {
+    private void updateControls(String queryString) {
         Map<String, String> queryStringParameters = LogbookQueryUtil.parseHumanReadableQueryString(queryString);
         queryStringParameters.entrySet().stream().forEach(entry -> {
             Keys keys = Keys.findKey(entry.getKey());
@@ -332,37 +315,32 @@ public class AdvancedSearchViewController {
                 if (keys.equals(Keys.LEVEL)) {
                     List<String> levels = logClient.listLevels().stream().collect(Collectors.toList());
                     if (levels.contains(entry.getValue())) {
-                        searchParameters.put(Keys.LEVEL, entry.getValue());
-                        levelSelector.getSelectionModel().select(entry.getValue());
+                        searchParameters.levelProperty().setValue(entry.getValue());
                     } else {
-                        searchParameters.remove(Keys.LEVEL);
-                        levelSelector.getSelectionModel().select("");
+                        searchParameters.levelProperty().setValue(null);
                     }
                 } else if (keys.equals(Keys.LOGBOOKS)) {
                     List<String> validatedLogbookNames = getValidatedLogbooksSelection(entry.getValue());
                     if (validatedLogbookNames.isEmpty()) {
-                        searchParameters.remove(Keys.LOGBOOKS);
+                        searchParameters.logbooksProperty().setValue(null);
                     } else {
-                        searchParameters.put(Keys.LOGBOOKS, validatedLogbookNames.stream().collect(Collectors.joining(",")));
+                        String selectedLogbooks =
+                                validatedLogbookNames.stream().collect(Collectors.joining(","));
+                        searchParameters.logbooksProperty().setValue(selectedLogbooks);
                     }
-                    logbookController.setSelected(validatedLogbookNames);
+                    logbookSearchPopover.setSelected(validatedLogbookNames);
                 } else if (keys.equals(Keys.TAGS)) {
                     List<String> validatedTagsNames = getValidatedTagsSelection(entry.getValue());
                     if (validatedTagsNames.isEmpty()) {
-                        searchParameters.remove(Keys.TAGS);
+                        searchParameters.tagsProperty().setValue(null);
                     } else {
-                        searchParameters.put(Keys.TAGS, validatedTagsNames.stream().collect(Collectors.joining(",")));
+                        String selectedTags = validatedTagsNames.stream().collect(Collectors.joining(","));
+                        searchParameters.tagsProperty().setValue(selectedTags);
                     }
-                    tagController.setSelected(validatedTagsNames);
-                } else {
-                    searchParameters.put(Keys.findKey(entry.getKey()), entry.getValue());
+                    tagSearchPopover.setSelected(validatedTagsNames);
                 }
             }
         });
-
-        // Now remove any search parameters that are not found in the query string, e.g. user has deleted
-        // a search parameter when editing the search query text field.
-        removedUnwantedSearchParameters(searchParameters, queryStringParameters);
     }
 
     protected List<String> getValidatedLogbooksSelection(String logbooks) {
@@ -391,11 +369,22 @@ public class AdvancedSearchViewController {
         return validatedLogbookNames;
     }
 
-    protected void removedUnwantedSearchParameters(ObservableMap<Keys, String> searchParameters, Map<String, String> queryStringParameters){
-        Arrays.stream(Keys.values()).forEach(keys -> {
-            if (!queryStringParameters.containsKey(keys.getName())) {
-                searchParameters.remove(keys);
-            }
-        });
+    public SimpleBooleanProperty getSortAscending(){
+        return sortAscending;
     }
+
+    private void searchOnEnter(KeyEvent e) {
+        if (e.getCode() == KeyCode.ENTER) {
+            searchCallback.run();
+        }
+    }
+
+    private final ChangeListener<? super String> searchOnTextChange = (options, oldValue, newValue) -> {
+        searchCallback.run();
+    };
+
+    private final ChangeListener<? super Boolean> searchOnSortChange = (options, oldValue, newValue) -> {
+        searchCallback.run();
+    };
+
 }

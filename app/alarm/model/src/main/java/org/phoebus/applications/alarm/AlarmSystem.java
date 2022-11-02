@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2018-2021 Oak Ridge National Laboratory.
+ * Copyright (c) 2018-2022 Oak Ridge National Laboratory.
  * All rights reserved. This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License v1.0
  * which accompanies this distribution, and is available at
@@ -14,6 +14,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.phoebus.applications.alarm.client.IdentificationHelper;
+import org.phoebus.framework.macros.MacroOrSystemProvider;
+import org.phoebus.framework.macros.MacroValueProvider;
+import org.phoebus.framework.macros.Macros;
 import org.phoebus.framework.preferences.AnnotatedPreferences;
 import org.phoebus.framework.preferences.Preference;
 import org.phoebus.framework.preferences.PreferencesReader;
@@ -60,6 +63,9 @@ public class AlarmSystem
     /** Kafka Server host:port */
     @Preference public static String server;
 
+    /** Kafka settings file */
+    @Preference public static String kafka_properties;
+
     /** Name of alarm tree root
      *
      *  <p>Default name from preferences.
@@ -88,6 +94,9 @@ public class AlarmSystem
 
     /** Limit for the number of context menu items */
     @Preference public static int alarm_menu_max_items;
+
+    /** Initial Alarm Tree UI update delay [ms] */
+    @Preference public static int alarm_tree_startup_ms;
 
     /** Alarm table columns */
     @Preference public static String[] alarm_table_columns;
@@ -124,14 +133,20 @@ public class AlarmSystem
     /** Heartbeat PV period in milliseconds */
     public static final long heartbeat_ms;
 
-    /** Nag period in seconds */
+    /** Nag period in milliseconds */
     public static final long nag_period_ms;
+
+    /** Connection validation period in seconds */
+    @Preference public static long connection_check_secs;
 
     /** Disable notify feature */
     @Preference public static boolean disable_notify_visible;
 
     /** "Disable until.." shortcuts */
     @Preference public static String[] shelving_options;
+
+    /** Macros used in UI display/command/web links */
+    public static MacroValueProvider macros;
 
     static
     {
@@ -165,6 +180,16 @@ public class AlarmSystem
             {
                 logger.log(Level.WARNING, "Error in 'shelving_options'", ex);
             }
+        }
+
+        try
+        {
+            macros = new MacroOrSystemProvider(Macros.fromSimpleSpec(prefs.get("macros")));
+        }
+        catch (Exception ex)
+        {
+            logger.log(Level.WARNING, "Invalid macros '" + prefs.get("macros") + "'", ex);
+            macros = new MacroOrSystemProvider(new Macros());
         }
 
         IdentificationHelper.initialize();

@@ -1,11 +1,11 @@
 /*******************************************************************************
- * Copyright (c) 2017-2018 Oak Ridge National Laboratory.
+ * Copyright (c) 2017-2022 Oak Ridge National Laboratory.
  * All rights reserved. This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License v1.0
  * which accompanies this distribution, and is available at
  * http://www.eclipse.org/legal/epl-v10.html
  *******************************************************************************/
-package org.phoebus.framework.workbench;
+    package org.phoebus.framework.workbench;
 
 import static org.phoebus.framework.workbench.WorkbenchPreferences.logger;
 
@@ -108,6 +108,11 @@ public class ApplicationService
     public static List<AppResourceDescriptor> getApplications(final URI resource)
     {
         final String path = resource.getPath();
+        if (path == null)
+        {
+            logger.log(Level.WARNING, "Invalid resource URI '" + resource + "', missing path");
+            return Collections.emptyList();
+        }
         final String ext = path.substring(path.lastIndexOf(".") + 1).toLowerCase();
         if (INSTANCE.extensions.containsKey(ext))
             return INSTANCE.extensions.get(ext);
