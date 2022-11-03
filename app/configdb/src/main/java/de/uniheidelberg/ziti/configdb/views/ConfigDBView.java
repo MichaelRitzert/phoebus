@@ -55,7 +55,6 @@ import javafx.util.Pair;
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
 import de.uniheidelberg.ziti.configdb.models.CombinedValues;
-import de.uniheidelberg.ziti.configdb.models.CommitMerger;
 import de.uniheidelberg.ziti.configdb.models.ConfigurationChangeListener;
 import de.uniheidelberg.ziti.configdb.models.ConfigurationTree;
 import de.uniheidelberg.ziti.configdb.models.Converter;
@@ -95,7 +94,6 @@ public class ConfigDBView implements AppInstance
     MenuItem cmdEditNode;
     MenuItem cmdHistory;
     MenuItem cmdInfo;
-    MenuItem cmdMergeCommit;
     MenuItem cmdNewFile;
     MenuItem cmdOpenDB;
     MenuItem cmdOpenXML;
@@ -166,7 +164,6 @@ public class ConfigDBView implements AppInstance
             this.cmdSaveDB.setDisable(false);
             this.cmdSaveXML.setDisable(false);
             this.cmdInfo.setDisable(false);
-            this.cmdMergeCommit.setDisable(false);
         }
 
         var tab = new DockItem(this, vbox);
@@ -263,7 +260,6 @@ public class ConfigDBView implements AppInstance
             ConfigDBView.this.cmdShowChanges.setDisable(false);
             ConfigDBView.this.cmdValidate.setDisable(false);
             ConfigDBView.this.cmdInfo.setDisable(false);
-            ConfigDBView.this.cmdMergeCommit.setDisable(false);
             ConfigDBView.this.cmdConvertASICData.setDisable(false);
         });
 
@@ -647,45 +643,6 @@ public class ConfigDBView implements AppInstance
         });
         this.cmdInfo.setDisable(true);
 
-        this.cmdMergeCommit = new MenuItem(Messages.ConfigDBView_MergeCommit);
-        this.cmdMergeCommit.setOnAction((ev) -> {
-            final Optional<DBCommitInfo> commit = selectCommitId();
-            if (!commit.isPresent())
-            {
-                return;
-            }
-            NodeData mergeNode = null;
-            try (DBReader dbr = new DBReader())
-            {
-                mergeNode = dbr.read(commit.get());
-                if (null == mergeNode)
-                {
-                    return;
-                }
-            }
-            catch (final Exception e)
-            {
-                final var alert = new Alert(AlertType.ERROR);
-                alert.setTitle("Error Dialog");
-                alert.setHeaderText(Messages.ConfigDBView_openDBError);
-                alert.setContentText(e.getMessage());
-                alert.showAndWait();
-                return;
-            }
-
-            final var dialog = new MergeView(mergeNode);
-            final var result = dialog.showAndWait();
-            if (result.isEmpty())
-            {
-                return;
-            }
-            CommitMerger.pruneUnselectedBranches(mergeNode, result.get());
-            CommitMerger.mergeTrees(LoadedConfiguration.getInstance()
-                    .getCurrentTree().rootNode(), mergeNode);
-            ConfigDBView.this.treeViewer.refresh();
-        });
-        this.cmdMergeCommit.setDisable(true);
-
         this.cmdConvertASICData = new MenuItem("Convert ASIC Data");
         this.cmdConvertASICData.setOnAction((ev) -> {
             new Converter().run();
@@ -714,7 +671,6 @@ public class ConfigDBView implements AppInstance
         this.commitMenu.getItems().add(new SeparatorMenuItem());
         this.commitMenu.getItems().add(this.cmdValidate);
         this.commitMenu.getItems().add(this.cmdInfo);
-        this.commitMenu.getItems().add(this.cmdMergeCommit);
         this.commitMenu.getItems().add(this.cmdConvertASICData);
 
         /* context menu */
