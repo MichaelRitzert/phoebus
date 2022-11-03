@@ -2,13 +2,17 @@ package de.uniheidelberg.ziti.configdb.views;
 
 import java.util.HashMap;
 import java.util.LinkedList;
-import java.util.List;
 import java.util.Map;
 
 import de.uniheidelberg.ziti.configdb.models.ConfigurationTree;
 import de.uniheidelberg.ziti.configdb.models.LeafData;
 import de.uniheidelberg.ziti.configdb.models.LeafVisitor;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 
 // TODO: add menu entry for history view
 
@@ -43,14 +47,51 @@ public class DiffDialog extends Dialog<Boolean> implements LeafVisitor
 
     private LinkedList<Difference> differences;
 
-    private TableViewer tableViewer;
+    private TableView<Difference> tableView;
 
     public DiffDialog(final ConfigurationTree tree1,
             final ConfigurationTree tree2)
     {
-        super(parentShell);
+        super();
         this.tree1 = tree1;
         this.tree2 = tree2;
+
+        setTitle("Difference");
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK);
+
+        this.tableView = new TableView<>();
+
+        // ColumnViewerToolTipSupport.enableFor(this.tableViewer);
+        // table.setHeaderVisible(true);
+        // table.setLinesVisible(true);
+
+        final var col1 = new TableColumn<Difference, String>("PV name");
+        col1.setMinWidth(150);
+        col1.setCellValueFactory(
+                cv -> new SimpleStringProperty(cv.getValue().pvName));
+        this.tableView.getColumns().add(col1);
+
+        final var col2 = new TableColumn<Difference, String>("Current Value");
+        col2.setMinWidth(100);
+        col2.setCellValueFactory(cv -> {
+            final LeafData ld = cv.getValue().leaf1;
+            return new SimpleStringProperty(
+                    (null == ld) ? "deleted" : ld.toString());
+        });
+        this.tableView.getColumns().add(col2);
+
+        final var col3 = new TableColumn<Difference, String>("Old Value");
+        col3.setMinWidth(100);
+        col3.setCellValueFactory(cv -> {
+            final LeafData ld = cv.getValue().leaf2;
+            return new SimpleStringProperty(
+                    (null == ld) ? "deleted" : ld.toString());
+        });
+        this.tableView.getColumns().add(col3);
+
+        getDialogPane().setContent(this.tableView);
+
+        compare();
     }
 
     protected void compare()
@@ -82,103 +123,8 @@ public class DiffDialog extends Dialog<Boolean> implements LeafVisitor
                     new Difference(entry.getKey(), null, entry.getValue()));
         }
 
-        this.tableViewer.setInput(this.differences);
-    }
-
-    @Override
-    public void create()
-    {
-        super.create();
-        setTitle("Difference");
-        compare();
-    }
-
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        final Composite area = (Composite) super.createDialogArea(parent);
-        area.setLayout(new GridLayout());
-
-        final Table table = new Table(area,
-                SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL);
-        this.tableViewer = new TableViewer(table);
-        ColumnViewerToolTipSupport.enableFor(this.tableViewer);
-        table.setHeaderVisible(true);
-        table.setLinesVisible(true);
-        table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-        area.pack();
-
-        final TableViewerColumn col1 = new TableViewerColumn(this.tableViewer,
-                SWT.LEFT);
-        col1.getColumn().setText("PV name");
-        col1.getColumn().setWidth(150);
-        col1.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                return ((Difference) element).pvName;
-            }
-        });
-
-        final TableViewerColumn col2 = new TableViewerColumn(this.tableViewer,
-                SWT.LEFT);
-        col2.getColumn().setText("Current Value");
-        col2.getColumn().setWidth(100);
-        col2.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                final LeafData ld = ((Difference) element).leaf1;
-                return (null == ld) ? "deleted" : ld.toString();
-            }
-
-        });
-
-        final TableViewerColumn col3 = new TableViewerColumn(this.tableViewer,
-                SWT.LEFT);
-        col3.getColumn().setText("Old Value");
-        col3.getColumn().setWidth(100);
-        col3.setLabelProvider(new ColumnLabelProvider()
-        {
-            @Override
-            public String getText(Object element)
-            {
-                final LeafData ld = ((Difference) element).leaf2;
-                return (null == ld) ? "deleted" : ld.toString();
-            }
-
-        });
-
-        this.tableViewer.setContentProvider(new IStructuredContentProvider()
-        {
-
-            @Override
-            public void dispose()
-            {
-                // nothing to do, here
-
-            }
-
-            @Override
-            public Object[] getElements(Object inputElement)
-            {
-                @SuppressWarnings("unchecked")
-                final List<Difference> data = (List<Difference>) inputElement;
-                return data.toArray();
-            }
-
-            @Override
-            public void inputChanged(Viewer viewer, Object oldInput,
-                    Object newInput)
-            {
-                // nothing to do, here
-
-            }
-        });
-
-        return area;
+        this.tableView
+                .setItems(FXCollections.observableArrayList(this.differences));
     }
 
     protected Map<String, LeafData> iteratePVs(final ConfigurationTree tree)
