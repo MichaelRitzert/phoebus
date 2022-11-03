@@ -330,19 +330,21 @@ public class ConfigDBView implements AppInstance
                     : loadedCommit.getBranch().getFile();
             final SelectFileForCommitDialog dlg = new SelectFileForCommitDialog(
                     file);
-            var newFileInfoOptional = dlg.showAndWait();
+            final var newFileInfoOptional = dlg.showAndWait();
             if (newFileInfoOptional.isEmpty())
             {
                 return;
             }
-            var newFileInfo = newFileInfoOptional.get();
+            final var newFileInfo = newFileInfoOptional.get();
             final SelectBranchForCommitDialog dlg2 = new SelectBranchForCommitDialog(
-                    newFileInfo.isNewFileRequested() ? null : loadedCommit.getBranch());
-            var branch = dlg2.showAndWait();
-            if (branch.isEmpty())
+                    newFileInfo.isNewFileRequested() ? null
+                            : loadedCommit.getBranch());
+            final var branchOptional = dlg2.showAndWait();
+            if (branchOptional.isEmpty())
             {
                 return;
             }
+            final var branch = branchOptional.get();
             final GetCommitTextDialog dlg3 = new GetCommitTextDialog();
             var text = dlg3.showAndWait();
             if (text.isEmpty())
@@ -367,9 +369,8 @@ public class ConfigDBView implements AppInstance
                         .orElse(null);
                 final String newFileDescription = newFileInfo.getDescription()
                         .orElse(null);
-                final String newBranchName = dlg2.isNewBranchRequested()
-                        ? dlg2.getNewBranchName()
-                        : null;
+                final String newBranchName = branch.getNewBranchName()
+                        .orElse(null);
                 final long newId = LoadedConfiguration.getInstance()
                         .saveToDatabase(dlg3.getComment(), newFileName,
                                 newFileDescription, newBranchName);
