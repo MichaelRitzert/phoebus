@@ -330,13 +330,14 @@ public class ConfigDBView implements AppInstance
                     : loadedCommit.getBranch().getFile();
             final SelectFileForCommitDialog dlg = new SelectFileForCommitDialog(
                     file);
-            var filename = dlg.showAndWait();
-            if (filename.isEmpty())
+            var newFileInfoOptional = dlg.showAndWait();
+            if (newFileInfoOptional.isEmpty())
             {
                 return;
             }
+            var newFileInfo = newFileInfoOptional.get();
             final SelectBranchForCommitDialog dlg2 = new SelectBranchForCommitDialog(
-                    dlg.isNewFileRequested() ? null : loadedCommit.getBranch());
+                    newFileInfo.isNewFileRequested() ? null : loadedCommit.getBranch());
             var branch = dlg2.showAndWait();
             if (branch.isEmpty())
             {
@@ -362,12 +363,10 @@ public class ConfigDBView implements AppInstance
             }
             try
             {
-                final String newFileName = dlg.isNewFileRequested()
-                        ? dlg.getNewFileName()
-                        : null;
-                final String newFileDescription = dlg.isNewFileRequested()
-                        ? dlg.getDescription()
-                        : null;
+                final String newFileName = newFileInfo.getNewFileName()
+                        .orElse(null);
+                final String newFileDescription = newFileInfo.getDescription()
+                        .orElse(null);
                 final String newBranchName = dlg2.isNewBranchRequested()
                         ? dlg2.getNewBranchName()
                         : null;
@@ -909,7 +908,8 @@ public class ConfigDBView implements AppInstance
         });
         this.valueTable.getColumns().add(col5);
 
-        this.valueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        this.valueTable
+                .setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         this.valueTable.setOnMouseClicked((ev) -> {
             if ((ev.getButton() != MouseButton.PRIMARY)

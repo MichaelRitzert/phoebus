@@ -1,156 +1,114 @@
 package de.uniheidelberg.ziti.configdb.views;
 
-import org.eclipse.jface.dialogs.IDialogConstants;
-import org.eclipse.jface.dialogs.TitleAreaDialog;
-import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.ModifyEvent;
-import org.eclipse.swt.events.SelectionEvent;
-import org.eclipse.swt.events.SelectionListener;
-import org.eclipse.swt.layout.GridData;
-import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
-import org.eclipse.swt.widgets.Shell;
-import org.eclipse.swt.widgets.Text;
-
+import javafx.geometry.Insets;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.models.DBFileInfo;
-import javafx.scene.control.Dialog;
+import de.uniheidelberg.ziti.configdb.models.NewFileInfo;
 
-public class SelectFileForCommitDialog extends Dialog<String>
+public class SelectFileForCommitDialog extends Dialog<NewFileInfo>
 {
-    Button btnCurrent;
-    private Button btnNew;
-    private String description;
+    private RadioButton btnCurrent;
+    private RadioButton btnNew;
     private final DBFileInfo file;
     private Label lblCurrent;
-    private String newFileName;
-    private boolean newFileRequested;
 
-    Text textComment;
-    Text textNew;
+    TextField textComment;
+    TextField textNew;
 
     public SelectFileForCommitDialog(final DBFileInfo file)
     {
         super();
         this.file = file;
-    }
 
-    @Override
-    public void create()
-    {
-        super.create();
         setTitle(Messages.SelectFileForCommitDialog_Title);
-        setMessage(Messages.SelectFileForCommitDialog_Message);
+        setHeaderText(Messages.SelectFileForCommitDialog_Message);
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK,
+                ButtonType.CANCEL);
+
         if (null == this.file)
         {
-            getButton(IDialogConstants.OK_ID).setEnabled(false);
+            getDialogPane().lookupButton(ButtonType.OK).setDisable(true);
         }
-    }
 
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        final Composite area = (Composite) super.createDialogArea(parent);
-        final Composite container = new Composite(area, SWT.NONE);
-        container.setLayoutData(new GridData(
-                GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL));
-        final GridLayout layout = new GridLayout();
-        layout.numColumns = 2;
-        container.setLayout(layout);
+        final var layout = new GridPane();
+        layout.setHgap(10);
+        layout.setVgap(10);
+        layout.setPadding(new Insets(10, 10, 10, 10));
 
-        this.btnCurrent = new Button(container, SWT.RADIO);
-        this.btnCurrent
-                .setText(Messages.SelectFileForCommitDialog_CurrentButton);
-        this.lblCurrent = new Label(container, SWT.LEFT);
-        this.btnNew = new Button(container, SWT.RADIO);
-        this.btnNew.setText(Messages.SelectFileForCommitDialog_NewButton);
-        this.textNew = new Text(container, SWT.SINGLE);
-        this.textNew.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
-        new Label(container, SWT.LEFT)
-                .setText(Messages.SelectFileForCommitDialog_DescriptionLabel);
-        this.textComment = new Text(container, SWT.SINGLE);
-        this.textComment.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+        this.btnCurrent = new RadioButton(
+                Messages.SelectFileForCommitDialog_CurrentButton);
+        layout.add(this.btnCurrent, 0, 0);
+        this.lblCurrent = new Label();
+        layout.add(this.lblCurrent, 1, 0);
 
+        this.btnNew = new RadioButton(
+                Messages.SelectFileForCommitDialog_NewButton);
+        layout.add(this.btnNew, 0, 1);
+        this.textNew = new TextField();
+        layout.add(this.textNew, 1, 1);
+
+        layout.add(
+                new Label(Messages.SelectFileForCommitDialog_DescriptionLabel),
+                0, 2);
+        this.textComment = new TextField();
+        layout.add(this.textComment, 1, 2);
+
+        final var group = new ToggleGroup();
+        this.btnCurrent.setToggleGroup(group);
+        this.btnNew.setToggleGroup(group);
         if (null != this.file)
         {
-            this.btnCurrent.setSelection(true);
+            this.btnCurrent.setSelected(true);
             this.lblCurrent.setText(this.file.getFileName());
-            this.textNew.setEnabled(false);
-            this.textComment.setEnabled(false);
+            this.textNew.setDisable(true);
+            this.textComment.setDisable(true);
         }
         else
         {
-            this.btnCurrent.setEnabled(false);
-            this.lblCurrent.setEnabled(false);
-            this.btnNew.setSelection(true);
-            this.textNew.setFocus();
+            this.btnCurrent.setDisable(true);
+            this.lblCurrent.setDisable(true);
+            this.btnNew.setSelected(true);
+            // this.textNew.setFocus(); TODO
         }
 
-        this.btnCurrent.addSelectionListener(new SelectionListener()
-        {
-
-            @Override
-            public void widgetDefaultSelected(SelectionEvent e)
+        group.selectedToggleProperty().addListener((toggle) -> {
+            if (SelectFileForCommitDialog.this.btnCurrent.isSelected())
             {
-                // empty
+                SelectFileForCommitDialog.this.textNew.setDisable(true);
+                SelectFileForCommitDialog.this.textComment.setDisable(true);
+                getDialogPane().lookupButton(ButtonType.OK).setDisable(false);
             }
-
-            @SuppressWarnings("synthetic-access")
-            @Override
-            public void widgetSelected(SelectionEvent e)
+            else
             {
-                // called whenever the state changes, i.e. also when btnNew is
-                // selected.
-                if (SelectFileForCommitDialog.this.btnCurrent.getSelection())
-                {
-                    SelectFileForCommitDialog.this.textNew.setEnabled(false);
-                    SelectFileForCommitDialog.this.textComment
-                            .setEnabled(false);
-                    getButton(IDialogConstants.OK_ID).setEnabled(true);
-                }
-                else
-                {
-                    SelectFileForCommitDialog.this.textNew.setEnabled(true);
-                    SelectFileForCommitDialog.this.textComment.setEnabled(true);
-                    getButton(IDialogConstants.OK_ID)
-                            .setEnabled(!SelectFileForCommitDialog.this.textNew
-                                    .getText().isEmpty());
-                }
+                SelectFileForCommitDialog.this.textNew.setDisable(false);
+                SelectFileForCommitDialog.this.textComment.setDisable(false);
+                getDialogPane().lookupButton(ButtonType.OK)
+                        .setDisable(SelectFileForCommitDialog.this.textNew
+                                .getText().isEmpty());
             }
         });
 
-        this.textNew.addModifyListener((ModifyEvent e) -> {
-            getButton(IDialogConstants.OK_ID)
-                    .setEnabled(!this.textNew.getText().isEmpty());
+        this.textNew.setOnKeyTyped((KeyEvent e) -> {
+            getDialogPane().lookupButton(ButtonType.OK)
+                    .setDisable(this.textNew.getText().isEmpty());
         });
 
-        return area;
+        getDialogPane().setContent(layout);
+        setResultConverter(this::buttonPressed);
     }
 
-    public String getDescription()
+    private NewFileInfo buttonPressed(ButtonType button)
     {
-        return this.description;
-    }
-
-    public String getNewFileName()
-    {
-        return this.newFileName;
-    }
-
-    public boolean isNewFileRequested()
-    {
-        return this.newFileRequested;
-    }
-
-    @Override
-    protected void okPressed()
-    {
-        this.newFileRequested = this.btnNew.getSelection();
-        this.newFileName = this.textNew.getText();
-        this.description = this.textComment.getText();
-        super.okPressed();
+        var result = new NewFileInfo(this.btnNew.isPressed(),
+                this.textNew.getText(), this.textComment.getText());
+        return result;
     }
 }
