@@ -1,59 +1,46 @@
 package de.uniheidelberg.ziti.configdb.views;
 
 import de.uniheidelberg.ziti.configdb.Messages;
+import javafx.geometry.Insets;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
 
 public class GetCommitTextDialog extends Dialog<String>
 {
-    private String comment;
-    Text textNew;
+    TextField textComment;
 
     public GetCommitTextDialog()
     {
         super();
-    }
 
-    @Override
-    public void create()
-    {
-        super.create();
         setTitle(Messages.GetCommitTextDialog_Title);
-        setMessage(Messages.GetCommitTextDialog_Message);
-        getButton(IDialogConstants.OK_ID).setEnabled(false);
-    }
+        setHeaderText(Messages.GetCommitTextDialog_Message);
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK,
+                ButtonType.CANCEL);
+        getDialogPane().lookupButton(ButtonType.OK).setDisable(true);
 
-    @Override
-    protected Control createDialogArea(Composite parent)
-    {
-        final Composite area = (Composite) super.createDialogArea(parent);
-        final Composite container = new Composite(area, SWT.NONE);
-        container.setLayoutData(new GridData(
-                GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL));
-        final GridLayout layout = new GridLayout();
-        layout.numColumns = 2;
-        container.setLayout(layout);
+        final var layout = new GridPane();
+        layout.setHgap(10);
+        layout.setVgap(10);
+        layout.setPadding(new Insets(10, 10, 10, 10));
 
-        new Label(container, SWT.LEFT)
-                .setText(Messages.GetCommitTextDialog_CommentLabel);
-        this.textNew = new Text(container, SWT.SINGLE);
-        this.textNew.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
-        this.textNew.addModifyListener((ModifyEvent e) -> {
-            getButton(IDialogConstants.OK_ID)
-                    .setEnabled(!this.textNew.getText().isEmpty());
+        layout.add(new Label(Messages.GetCommitTextDialog_CommentLabel), 0, 0);
+        this.textComment = new TextField();
+        layout.add(this.textComment, 1, 0);
+        this.textComment.setOnKeyTyped((KeyEvent e) -> {
+            getDialogPane().lookupButton(ButtonType.OK)
+                    .setDisable(this.textComment.getText().isEmpty());
         });
-
-        return area;
+        getDialogPane().setContent(layout);
+        setResultConverter(this::buttonPressed);
     }
 
-    public String getComment()
+    private String buttonPressed(ButtonType button)
     {
-        return this.comment;
-    }
-
-    @Override
-    protected void okPressed()
-    {
-        this.comment = this.textNew.getText();
-        super.okPressed();
+        return this.textComment.getText()   ;
     }
 }

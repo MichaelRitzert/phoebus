@@ -1,8 +1,10 @@
 package de.uniheidelberg.ziti.configdb.models;
 
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
 
 import javax.xml.parsers.ParserConfigurationException;
 
@@ -101,22 +103,34 @@ public class LoadedConfiguration
 
     // return type changed in models version 0.3.0.
     public long saveToDatabase(final String commitText,
-            final String newFileName, final String newFileDescription,
-            final String newBranchName) throws Exception
+            final NewFileInfo newFileInfo, final Optional<String> newBranchName)
+            throws Exception
     {
         try (DBWriter dbw = new DBWriter(this.currentTree, this.currentCommit))
         {
-            if (null != newFileName)
+            if (newFileInfo.isNewFileRequested())
             {
-                dbw.startFile(newFileName, newFileDescription);
+                dbw.startFile(newFileInfo.getNewFileName().get(),
+                        newFileInfo.getDescription().get());
             }
-            if (null != newBranchName)
+            if (newBranchName.isPresent())
             {
-                dbw.startBranch(newBranchName);
+                dbw.startBranch(newBranchName.get());
             }
             this.currentCommit = dbw.saveToDb(commitText);
             return this.currentCommit.getId();
         }
+        catch (SQLException e)
+        {
+            // TODO Auto-generated catch block
+            e.printStackTrace();
+        }
+        catch (Exception e)
+        {
+            // TODO Auto-generated catch block
+            e.printStackTrace();
+        }
+        return DBFileInfo.NULL_FILE;
     }
 
     public void saveToXML(final String filename) throws Exception

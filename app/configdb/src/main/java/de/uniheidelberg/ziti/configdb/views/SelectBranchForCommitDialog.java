@@ -1,8 +1,9 @@
 package de.uniheidelberg.ziti.configdb.views;
 
+import java.util.Optional;
+
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.models.DBBranchInfo;
-import de.uniheidelberg.ziti.configdb.models.NewBranchInfo;
 import javafx.geometry.Insets;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
@@ -13,7 +14,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 
-public class SelectBranchForCommitDialog extends Dialog<NewBranchInfo>
+public class SelectBranchForCommitDialog extends Dialog<Optional<String>>
 {
     private RadioButton btnCurrent;
     private RadioButton btnNew;
@@ -28,6 +29,8 @@ public class SelectBranchForCommitDialog extends Dialog<NewBranchInfo>
 
         setTitle(Messages.SelectBranchForCommitDialog_Title);
         setHeaderText(Messages.SelectBranchForCommitDialog_Message);
+        getDialogPane().getButtonTypes().addAll(ButtonType.OK,
+                ButtonType.CANCEL);
 
         final var layout = new GridPane();
         layout.setHgap(10);
@@ -91,9 +94,15 @@ public class SelectBranchForCommitDialog extends Dialog<NewBranchInfo>
         setResultConverter(this::buttonPressed);
     }
 
-    private NewBranchInfo buttonPressed(ButtonType button)
+    private Optional<String> buttonPressed(ButtonType button)
     {
-        return new NewBranchInfo(this.btnNew.isSelected(),
-                this.textNew.getText());
+        if (this.btnNew.isSelected())
+        {
+            return Optional.of(this.textNew.getText());
+        }
+        else
+        {
+            return Optional.empty();
+        }
     }
 }

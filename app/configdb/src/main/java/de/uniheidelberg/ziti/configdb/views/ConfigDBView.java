@@ -16,7 +16,6 @@ import java.io.File;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import org.phoebus.framework.spi.AppDescriptor;
@@ -75,9 +74,6 @@ public class ConfigDBView implements AppInstance
     /** Singleton instance maintained by {@link ConfigDBApp} */
     public static ConfigDBView INSTANCE = null;
 
-    private static final Logger LOGGER = Logger
-            .getLogger(ConfigDBView.class.getName());
-
     /** Have the user select a commit. */
     static Optional<DBCommitInfo> selectCommitId()
     {
@@ -120,22 +116,7 @@ public class ConfigDBView implements AppInstance
 
     public ConfigDBView(final AppDescriptor app)
     {
-        LOGGER.info("Constructing view");
         this.app = app;
-
-        LOGGER.info("Loading commit");
-        final var info = new DBCommitInfo();
-        info.setRootNodeId(785448);
-        try
-        {
-            LoadedConfiguration.getInstance().loadFromDatabase(info);
-        }
-        catch (Exception e)
-        {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
-
         createActions(null /* TODO */);
         createMenu();
 
@@ -344,13 +325,15 @@ public class ConfigDBView implements AppInstance
             {
                 return;
             }
-            final var branch = branchOptional.get();
+            final var branchName = branchOptional.get();
             final GetCommitTextDialog dlg3 = new GetCommitTextDialog();
-            var text = dlg3.showAndWait();
-            if (text.isEmpty())
+            final var commentOptional = dlg3.showAndWait();
+            if (commentOptional.isEmpty())
             {
                 return;
             }
+            final var comment = commentOptional.get();
+
             // the data was saved in another way, or new data have been
             // loaded while the dialogs were shown.
             if ((null != loadedCommit) && !loadedCommit.equals(
@@ -365,15 +348,8 @@ public class ConfigDBView implements AppInstance
             }
             try
             {
-                final String newFileName = newFileInfo.getNewFileName()
-                        .orElse(null);
-                final String newFileDescription = newFileInfo.getDescription()
-                        .orElse(null);
-                final String newBranchName = branch.getNewBranchName()
-                        .orElse(null);
                 final long newId = LoadedConfiguration.getInstance()
-                        .saveToDatabase(dlg3.getComment(), newFileName,
-                                newFileDescription, newBranchName);
+                        .saveToDatabase(comment, newFileInfo, branchName);
                 final var alert = new Alert(AlertType.ERROR);
                 alert.setTitle("Information Dialog");
                 alert.setHeaderText(Messages.ConfigDBView_saveDBOk);

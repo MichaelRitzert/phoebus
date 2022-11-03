@@ -10,8 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Stack;
 
-//import org.apache.commons.compress.compressors.CompressorOutputStream;
-//import org.apache.commons.compress.compressors.CompressorStreamFactory;
+import org.apache.commons.compress.compressors.CompressorOutputStream;
+import org.apache.commons.compress.compressors.CompressorStreamFactory;
 
 import de.uniheidelberg.ziti.configdb.models.CDataLeafData;
 import de.uniheidelberg.ziti.configdb.models.ConfigurationTree;
@@ -265,11 +265,9 @@ public class DBWriter implements AutoCloseable
                 .prepareStatement("INSERT INTO cdata_t(data, conversion) "
                         + "VALUES(?, ?) RETURNING id"))
         {
-
-            // OutputStream stream = new OutputStream();
             // pretty arbitrary…
             if (cd.getSize() >= 1024)
-            {/* TODO
+            {
                 try (ByteArrayOutputStream stream = new ByteArrayOutputStream();
                         CompressorOutputStream zipped = new CompressorStreamFactory()
                                 .createCompressorOutputStream(
@@ -280,7 +278,6 @@ public class DBWriter implements AutoCloseable
                     stmt.setBytes(1, stream.toByteArray());
                     stmt.setInt(2, DBReader.CDATA_CONVERSION_BZIP2);
                 }
-                */
             }
             else
             {
