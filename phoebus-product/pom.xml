@@ -188,13 +188,23 @@
     </dependency>
     <dependency>
       <groupId>org.phoebus</groupId>
-      <artifactId>app-configdb</artifactId>
-      <version>4.6.6-SNAPSHOT</version>
+      <artifactId>app-configdb-ui</artifactId>
+      <version>4.7.1-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <groupId>org.phoebus</groupId>
+      <artifactId>app-configdb-pvvalidation</artifactId>
+      <version>4.7.1-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <groupId>org.phoebus</groupId>
+      <artifactId>app-configdb-pxdvalidation</artifactId>
+      <version>4.7.1-SNAPSHOT</version>
     </dependency>
     <dependency>
       <groupId>org.phoebus</groupId>
       <artifactId>app-eslog</artifactId>
-      <version>4.6.6-SNAPSHOT</version>
+      <version>4.7.1-SNAPSHOT</version>
     </dependency>
 
     <!-- A default implementation of contribututions db context menu -->

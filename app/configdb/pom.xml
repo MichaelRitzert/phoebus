@@ -9,6 +9,7 @@
   </parent>
   <modules>
     <module>pvvalidation</module>
+    <module>pxdvalidation</module>
     <module>ui</module>
   </modules>
 </project>
