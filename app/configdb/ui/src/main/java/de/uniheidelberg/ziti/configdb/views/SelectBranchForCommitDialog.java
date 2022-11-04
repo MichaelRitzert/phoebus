@@ -96,6 +96,9 @@ public class SelectBranchForCommitDialog extends Dialog<Optional<String>>
 
     private Optional<String> buttonPressed(ButtonType button)
     {
+        if (ButtonType.OK != button) {
+            return null;
+        }
         if (this.btnNew.isSelected())
         {
             return Optional.of(this.textNew.getText());

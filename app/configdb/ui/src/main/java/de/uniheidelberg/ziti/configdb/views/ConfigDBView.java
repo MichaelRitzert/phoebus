@@ -65,6 +65,7 @@ import de.uniheidelberg.ziti.configdb.models.LoadedConfiguration;
 import de.uniheidelberg.ziti.configdb.models.NodeData;
 import de.uniheidelberg.ziti.configdb.models.NodeHistoryEntry;
 import de.uniheidelberg.ziti.configdb.models.TreeNodeData;
+import de.uniheidelberg.ziti.configdb.validation.Validator;
 
 public class ConfigDBView implements AppInstance
 {
@@ -1069,9 +1070,8 @@ public class ConfigDBView implements AppInstance
 
     public boolean runValidation()
     {
-        // final Validator v = new Validator();
-        // return v.runAll(LoadedConfiguration.getInstance().getCurrentTree());
-        return true;
+        return new Validator()
+                .runAll(LoadedConfiguration.getInstance().getCurrentTree());
     }
 
     private void setTreeRoot(NodeData nd)

@@ -7,7 +7,6 @@ import de.uniheidelberg.ziti.configdb.models.NodeData;
 
 public interface ITreeValidator
 {
-
     public class ValidationMessage
     {
         public NodeData node;
@@ -18,7 +17,14 @@ public interface ITreeValidator
             this.node = node;
             this.text = text;
         }
+
+        public String getText()
+        {
+            return this.text;
+        }
     }
 
     public List<ValidationMessage> validate(final ConfigurationTree tree);
+
+    public String getDescription();
 }

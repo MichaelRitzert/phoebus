@@ -107,6 +107,9 @@ public class SelectFileForCommitDialog extends Dialog<NewFileInfo>
 
     private NewFileInfo buttonPressed(ButtonType button)
     {
+        if (ButtonType.OK != button) {
+            return null;
+        }
         var result = new NewFileInfo(this.btnNew.isSelected(),
                 this.textNew.getText(), this.textComment.getText());
         return result;

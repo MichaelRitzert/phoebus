@@ -41,6 +41,9 @@ public class GetCommitTextDialog extends Dialog<String>
 
     private String buttonPressed(ButtonType button)
     {
+        if (ButtonType.OK != button) {
+            return null;
+        }
         return this.textComment.getText()   ;
     }
 }
