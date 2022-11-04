@@ -6,6 +6,8 @@
 		</attributes>
 	</classpathentry>
 	<classpathentry combineaccessrules="false" kind="src" path="/app-configdb-ui"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/app-configdb-pvvalidation"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/app-configdb-pxdvalidation"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/phoebus-target"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/core-launcher"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/core-framework"/>
@@ -55,6 +57,5 @@
 	<classpathentry combineaccessrules="false" kind="src" path="/app-diag"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/app-credentials-management"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/app-eslog"/>
-	<classpathentry combineaccessrules="false" kind="src" path="/app-configdb-validation"/>
 	<classpathentry kind="output" path="target/classes"/>
 </classpath>
