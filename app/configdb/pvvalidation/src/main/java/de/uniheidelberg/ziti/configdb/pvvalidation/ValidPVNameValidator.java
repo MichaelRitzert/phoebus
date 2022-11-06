@@ -47,6 +47,6 @@ public class ValidPVNameValidator implements ITreeValidator, LeafVisitor
     @Override
     public String getDescription()
     {
-        return "Check PV names agains EPICS rules.";
+        return "Check PV names against EPICS rules.";
     }
 }
