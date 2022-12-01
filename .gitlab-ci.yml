@@ -1,2 +1,24 @@
----
-include: 'https://gitlab.esss.lu.se/ics-software/phoebus-build/raw/master/phoebus.gitlab-ci.yml'
+image: maven:3-amazoncorretto-17
+
+stages:
+    - dependencies
+    - build
+
+run_dependencies:
+    stage: dependencies
+    script:
+        - mv dependencies/phoebus-target/.classpath cp.bak
+        - awk 'BEGIN{dropclosing=0} /On Linux, need to add this:/{dropclosing=1; next} (dropclosing==1)&&/-->/{dropclosing=0; next} {print}' cp.bak > dependencies/phoebus-target/.classpath
+        - rm cp.bak
+        - mvn --batch-mode clean verify -f dependencies/pom.xml
+
+run_build:
+    stage: build
+    script:
+        - mvn --batch-mode -DskipTests clean install
+    artifacts:
+        paths:
+            - phoebus-product/target/product-*.tar.gz
+            - services/*/target/*.tar.gz
+    when: on_success
+
