@@ -7,10 +7,7 @@ stages:
 run_dependencies:
     stage: dependencies
     script:
-        - mv dependencies/phoebus-target/.classpath cp.bak
-        - awk 'BEGIN{dropclosing=0} /On Linux, need to add this:/{dropclosing=1; next} (dropclosing==1)&&/-->/{dropclosing=0; next} {print}' cp.bak > dependencies/phoebus-target/.classpath
-        - rm cp.bak
-        - mvn --batch-mode clean verify -f dependencies/pom.xml
+        - mvn --batch-mode clean verify -Djavafx.platform=linux -f dependencies/pom.xml
 
 run_build:
     stage: build
