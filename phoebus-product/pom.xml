@@ -246,6 +246,7 @@
     </dependency>
   </dependencies>
   <build>
+    <finalName>phoebus</finalName>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

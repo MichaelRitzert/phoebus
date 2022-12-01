@@ -15,7 +15,7 @@ run_build:
         - mvn --batch-mode -DskipTests clean install
     artifacts:
         paths:
-            - phoebus-product/target/product-*.tar.gz
+            - phoebus-product/target/*.tar.gz
             - services/*/target/*.tar.gz
     when: on_success
 

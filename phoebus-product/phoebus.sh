@@ -27,7 +27,7 @@ then
 fi
 
 
-JAR=`echo ${TOP}/product-*.jar`
+JAR="${TOP}/phoebus.jar"
 
 # To get one instance, use server mode
 # OPT="-server 4918"
