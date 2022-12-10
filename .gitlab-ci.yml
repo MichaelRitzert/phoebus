@@ -19,6 +19,7 @@ run_build:
 package_phoebus:
     stage: product
     script:
+        /bin/true
     artifacts:
         paths:
             - phoebus-product/target/*.zip
@@ -27,6 +28,7 @@ package_phoebus:
 package_services:
     stage: services
     script:
+        /bin/true
     artifacts:
         paths:
             - services/*/target/*.zip
