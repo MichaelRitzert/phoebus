@@ -3,6 +3,8 @@ image: maven:3-amazoncorretto-17
 stages:
     - dependencies
     - build
+    - product
+    - services
 
 run_dependencies:
     stage: dependencies
@@ -13,9 +15,18 @@ run_build:
     stage: build
     script:
         - mvn --batch-mode -DskipTests clean install
+
+package_phoebus:
+    stage: product
     artifacts:
         paths:
-            - phoebus-product/target/*.tar.gz
-            - services/*/target/*.tar.gz
+            - phoebus-product/target/*.zip
+    when: on_success
+
+package_services:
+    stage: services
+    artifacts:
+        paths:
+            - services/*/target/*.zip
     when: on_success
 
