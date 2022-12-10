@@ -18,6 +18,7 @@ run_build:
 
 package_phoebus:
     stage: product
+    script:
     artifacts:
         paths:
             - phoebus-product/target/*.zip
@@ -25,6 +26,7 @@ package_phoebus:
 
 package_services:
     stage: services
+    script:
     artifacts:
         paths:
             - services/*/target/*.zip
