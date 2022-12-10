@@ -1,25 +1,29 @@
 image: maven:3-amazoncorretto-17
 
 stages:
-    - dependencies
     - build
     - product
     - services
 
-run_dependencies:
-    stage: dependencies
-    script:
-        - mvn --batch-mode clean verify -Djavafx.platform=linux -f dependencies/pom.xml
-
-run_build:
+compile:
     stage: build
     script:
+        - mvn --batch-mode clean verify -Djavafx.platform=linux -f dependencies/pom.xml
         - mvn --batch-mode -DskipTests clean install
+    cache:
+        key: target-cache
+        paths:
+            - phoebus-product/target/*.zip
+            - services/*/target/*.zip
 
 package_phoebus:
     stage: product
     script:
-        /bin/true
+        - /bin/true
+    cache:
+        key: target-cache
+        paths:
+            - phoebus-product/target/*.zip
     artifacts:
         paths:
             - phoebus-product/target/*.zip
@@ -28,9 +32,12 @@ package_phoebus:
 package_services:
     stage: services
     script:
-        /bin/true
+        - /bin/true
+    cache:
+        key: target-cache
+        paths:
+            - services/*/target/*.zip
     artifacts:
         paths:
             - services/*/target/*.zip
     when: on_success
-
