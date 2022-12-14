@@ -8,6 +8,7 @@ stages:
 compile:
     stage: build
     script:
+        - echo org.phoebus.applications.update/current_version=$(date -u -d $CI_COMMIT_TIMESTAMP '+%Y-%m-%d %H:%M') >> phoebus-product/settings.ini
         - mvn --batch-mode clean verify -Djavafx.platform=linux -f dependencies/pom.xml
         - mvn --batch-mode -DskipTests clean install
     cache:
