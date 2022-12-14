@@ -4,6 +4,7 @@ stages:
     - build
     - product
     - services
+    - upload
 
 compile:
     stage: build
@@ -29,6 +30,20 @@ package_phoebus:
         paths:
             - phoebus-product/target/*.zip
     when: on_success
+
+upload_phoebus:
+    stage: upload
+    script:
+        - version=$(./get-version.sh)
+        - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file phoebus-product/target/phoebus.zip ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/phoebus/${version}/phoebus.zip'
+    cache:
+        key: target-cache
+        paths:
+            - phoebus-product/target/*.zip
+    when: on_success
+    only:
+        refs:
+            - main
 
 package_services:
     stage: services
