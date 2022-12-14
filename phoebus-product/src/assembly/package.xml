@@ -18,6 +18,7 @@
         <include>*.sh</include>
         <include>*.bat</include>
         <include>*.desktop</include>
+        <include>settings.ini</include>
       </includes>
     </fileSet>
     <fileSet>
