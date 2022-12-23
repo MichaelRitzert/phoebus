@@ -1,0 +1,331 @@
+<limits>
+	<absolute_limits>
+		<limit type="int">
+			<PVPattern>^P\d+:dhp-io:VOLT:cur$</PVPattern>
+			<max>2000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dhp-io:CURR:cur$</PVPattern>
+			<max>550</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:sw-dvdd:VOLT:cur$</PVPattern>
+			<max>2000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:sw-dvdd:CURR:cur$</PVPattern>
+			<max>40</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-dvdd:VOLT:cur$</PVPattern>
+			<max>2000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-dvdd:CURR:cur$</PVPattern>
+			<max>1000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dhp-core:VOLT:cur$</PVPattern>
+			<max>1640</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dhp-core:CURR:cur$</PVPattern>
+			<max>800</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-refin:VOLT:cur$</PVPattern>
+			<max>1300</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-refin-stage[12]:CURR:cur$</PVPattern>
+			<max>1000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:source:VOLT:cur$</PVPattern>
+			<max>7000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:source:CURR:cur$</PVPattern>
+			<max>150</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-avdd:VOLT:cur$</PVPattern>
+			<max>2000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-avdd-stage[12]:CURR:cur$</PVPattern>
+			<max>3000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-amplow:VOLT:cur$</PVPattern>
+			<max>500</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:dcd-amplow-stage[12]:CURR:cur$</PVPattern>
+			<max>1400</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:ccg1:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-5000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:ccg1:CURR:cur$</PVPattern>
+			<max>10</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:ccg2:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-5000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:ccg2:CURR:cur$</PVPattern>
+			<max>10</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:drift:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-6000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:drift:CURR:cur$</PVPattern>
+			<max>10</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:ccg3:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-5000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:ccg3:CURR:cur$</PVPattern>
+			<max>10</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:polycover:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:polycover:CURR:cur$</PVPattern>
+			<max>10</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:hv:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-80000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:hv:CURR:cur$</PVPattern>
+			<max>10000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:guard:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-6000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:guard:CURR:cur$</PVPattern>
+			<max>30</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:bulk:VOLT:cur$</PVPattern>
+			<max>10000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:bulk:CURR:cur$</PVPattern>
+			<max>10</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on1-stage[12]:VOLT:cur$</PVPattern>
+			<max>5000</max>
+			<min>-4000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on1-stage[12]:CURR:cur$</PVPattern>
+			<max>30</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on1:VOLT:max$</PVPattern>
+			<max>5000</max>
+			<min>-4000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on1:VOLT:min$</PVPattern>
+			<max>5000</max>
+			<min>-4000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on2-stage[12]:VOLT:cur$</PVPattern>
+			<max>5000</max>
+			<min>-4000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on2-stage[12]:CURR:cur$</PVPattern>
+			<max>30</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-off:VOLT:cur$</PVPattern>
+			<max>6000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-off:CURR:cur$</PVPattern>
+			<max>40</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-off:VOLT:max$</PVPattern>
+			<max>12000</max>
+			<min>-100</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-off:VOLT:min$</PVPattern>
+			<max>12000</max>
+			<min>-100</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on3-stage[12]:VOLT:cur$</PVPattern>
+			<max>5000</max>
+			<min>-4000</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:gate-on3-stage[12]:CURR:cur$</PVPattern>
+			<max>30</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-on:VOLT:cur$</PVPattern>
+			<max>22000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-on:CURR:cur$</PVPattern>
+			<max>150</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-on:VOLT:max$</PVPattern>
+			<max>27000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-on:VOLT:min$</PVPattern>
+			<max>27000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:sw-refin:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-7100</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:sw-refin:CURR:cur$</PVPattern>
+			<max>30</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:sw-sub:VOLT:cur$</PVPattern>
+			<max>0</max>
+			<min>-7100</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:sw-sub:CURR:cur$</PVPattern>
+			<max>50</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-off:VOLT:cur$</PVPattern>
+			<max>20000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-off:CURR:cur$</PVPattern>
+			<max>100</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-off:VOLT:max$</PVPattern>
+			<max>20000</max>
+			<min>0</min>
+		</limit>
+		<limit type="int">
+			<PVPattern>^P\d+:clear-off:VOLT:min$</PVPattern>
+			<max>0</max>
+			<min>0</min>
+		</limit>
+	</absolute_limits>
+	<accumulated_limits>
+		<limit>
+			<entry>:sw-refin:VOLT:cur</entry>
+			<entry negative="yes">:sw-sub:VOLT:cur</entry>
+			<value mode="leq">2100</value>
+		</limit>
+		<limit>
+			<entry>:sw-refin:VOLT:cur</entry>
+			<entry negative="yes">:sw-sub:VOLT:cur</entry>
+			<value mode="geq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry>:source:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry negative="yes">:gate-on1-stage1:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry negative="yes">:gate-on2-stage1:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry negative="yes">:gate-on3-stage1:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry negative="yes">:gate-on1-stage2:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry negative="yes">:gate-on2-stage2:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+		<limit>
+			<entry>:sw-sub:VOLT:cur</entry>
+			<entry negative="yes">:gate-on3-stage2:VOLT:cur</entry>
+			<value mode="leq">0</value>
+		</limit>
+	</accumulated_limits>
+</limits>

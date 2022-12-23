@@ -2,7 +2,9 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.ParameterizedType;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.TemporalAmount;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.concurrent.Executors;
@@ -55,20 +57,20 @@ public class MergedModel<T extends LogMessage>
 
     protected void expireMessages()
     {
-        Instant cutoff = Instant.now();
+        Instant cutoff;
         try
         {
-            /*
-             * final TimeParser times = new StartEndTimeParser( this.startSpec,
-             * this.endSpec); cutoff = times.getStart().getTime().getTime();
-             */
+            cutoff = timeSpecToInstant(this.startSpec);
         }
-        catch (Exception e)
+        catch (IllegalArgumentException e)
         {
-            // shouldn't happen since we verify on setting changes
-            e.printStackTrace();
+            // the error has been logged, and there is nothing more we can do
+            // about it.
             return;
         }
+        Logger.getLogger(Activator.ID)
+                .fine(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
+
         long expired = 0L;
         synchronized (this.messages)
         {
@@ -172,16 +174,41 @@ public class MergedModel<T extends LogMessage>
      *            reception of live messages via JMS.
      */
     public void setTimerange(final String start_spec, final String end_spec)
-            throws Exception
+            throws IllegalArgumentException
     {
         Activator.checkParameterString(start_spec, "start_spec"); //$NON-NLS-1$
         Activator.checkParameterString(end_spec, "end_spec"); //$NON-NLS-1$
-        // First parse, so that invalid inputs throw an Exception and the local
-        // fields are not updated.
-        // new StartEndTimeParser(start_spec, end_spec);
+
+        // parse to detect invalid strings.
+        timeSpecToInstant(start_spec);
+        timeSpecToInstant(end_spec);
+
+        // only then assign to our local variable.
         this.startSpec = start_spec;
         this.endSpec = end_spec;
         updateFromArchive();
+    }
+
+    static Instant timeSpecToInstant(final String spec)
+            throws IllegalArgumentException
+    {
+        var parsed = TimeParser.parseInstantOrTemporalAmount(spec);
+        if ((null == parsed) || (parsed.equals(Duration.ZERO) && !TimeParser.NOW.equals(spec)))
+        {
+            var errorText = String.format(
+                    "Time specification cannot be parsed: %s", //$NON-NLS-1$
+                    spec);
+            Logger.getLogger(Activator.ID).info(errorText);
+            throw new IllegalArgumentException(errorText);
+        }
+
+        if (parsed instanceof Instant) return (Instant) parsed;
+
+        // TODO: why does the "-" get lost in the first place?
+        if (spec.startsWith("-")) //$NON-NLS-1$
+            return Instant.now().minus((TemporalAmount) parsed);
+        else
+            return Instant.now().plus((TemporalAmount) parsed);
     }
 
     /**
@@ -193,31 +220,14 @@ public class MergedModel<T extends LogMessage>
         if (null != this.live)
         {
             if (TimeParser.NOW.equals(this.endSpec))
-            {
                 this.live.start();
-            }
             else
-            {
                 this.live.stop();
-            }
         }
         if (null != this.archive)
         {
-            // StartEndTimeParser parser;
-            try
-            {
-                // parser = new StartEndTimeParser(this.startSpec,
-                // this.endSpec);
-                // this.archive.refresh(parser.getStart().toInstant(),
-                // parser.getEnd().toInstant(), 0 /* all */);
-                this.archive.refresh(Instant.ofEpochMilli(1490000000000L),
-                        Instant.now(), 100);
-            }
-            catch (Exception e)
-            {
-                // we verified the inputs with exactly the same call, so this
-                // cannot happen.
-            }
+            this.archive.refresh(timeSpecToInstant(this.startSpec),
+                    timeSpecToInstant(this.endSpec), 0);
         }
     }
 }

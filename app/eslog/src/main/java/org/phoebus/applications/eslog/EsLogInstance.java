@@ -15,10 +15,10 @@ import org.phoebus.framework.spi.AppDescriptor;
 import org.phoebus.framework.spi.AppInstance;
 import org.phoebus.ui.docking.DockItem;
 import org.phoebus.ui.docking.DockPane;
-import org.phoebus.util.time.TimeParser;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
+import javafx.event.ActionEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
@@ -39,6 +39,11 @@ class EsLogInstance implements AppInstance
     // private final EsLog EsLog;
     private final DockItem tab;
 
+    static final String[] PROPERTIES = { EventLogMessage.HOST,
+            EventLogMessage.SEVERITY, EventLogMessage.TEXT };
+
+    private LogArchiveModel model;
+
     class LogCellFactory implements
             Callback<TableColumn<EventLogMessage, String>, TableCell<EventLogMessage, String>>
     {
@@ -51,8 +56,6 @@ class EsLogInstance implements AppInstance
                 @Override
                 protected void updateItem(String item, boolean empty)
                 {
-                    // TODO: this is massively buggy since the content seems to
-                    // change at random when scrolling.
                     super.updateItem(item, empty);
 
                     if (!empty && (null != this.getTableRow().getItem()))
@@ -75,14 +78,15 @@ class EsLogInstance implements AppInstance
                         case "WARNING":
                             if (getIndex() % 2 == 1)
                             {
-                                this.setStyle("-fx-background-color: #FFFF44;");
+                                this.setStyle("-fx-background-color: #FFFF33;");
                             }
                             else
                             {
-                                this.setStyle("-fx-background-color: #FFFF77;");
+                                this.setStyle("-fx-background-color: #FFFF88;");
                             }
                             break;
                         default:
+                            this.setStyle("");
                             break;
                         }
 
@@ -124,26 +128,50 @@ class EsLogInstance implements AppInstance
     public EsLogInstance(final AppDescriptor app) throws Exception
     {
         this.app = app;
+        model = createModel();
 
         // controls
-        final var startBox = new TextField();
+        final var startBox = new TextField(model.getStartSpec());
         final var startLabel = new Label("_Start:");
         startLabel.setMnemonicParsing(true);
         startLabel.setLabelFor(startBox);
 
-        final var endBox = new TextField(TimeParser.NOW);
+        final var endBox = new TextField(model.getEndSpec());
         final var endLabel = new Label("_End:");
         endLabel.setMnemonicParsing(true);
         endLabel.setLabelFor(endBox);
 
-        final var timesBtn = new Button("_Times");
-        timesBtn.setMnemonicParsing(true);
+        startBox.setOnAction(e -> {
+            try
+            {
+                model.setTimerange(startBox.getText(), endBox.getText());
+                startBox.setStyle("");
+            }
+            catch (IllegalArgumentException ex)
+            {
+                startBox.setStyle("-fx-background-color: #FF7777");
+            }
+        });
+        endBox.setOnAction(e -> {
+            try
+            {
+                model.setTimerange(startBox.getText(), endBox.getText());
+                endBox.setStyle("");
+            }
+            catch (IllegalArgumentException ex)
+            {
+                endBox.setStyle("-fx-background-color: #FF7777");
+            }
+        });
+
+        // final var timesBtn = new Button("_Times");
+        // timesBtn.setMnemonicParsing(true);
 
         final var filterBtn = new Button("_Filter");
         filterBtn.setMnemonicParsing(true);
+        filterBtn.setOnAction(this::openFilterDialog);
 
-        var m = createModel();
-        final var msgList = new TableView<EventLogMessage>(m.getObservable());
+        final var msgList = new TableView<EventLogMessage>(model.getObservable());
         var colDate = new TableColumn<EventLogMessage, String>("Date");
         colDate.setMinWidth(170);
         colDate.setCellValueFactory(new LogValueFactory(EventLogMessage.DATE));
@@ -177,7 +205,9 @@ class EsLogInstance implements AppInstance
         colDelta.setCellFactory(new LogCellFactory());
         msgList.getColumns().add(colDelta);
 
-        m.updateFromArchive();
+        msgList.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        model.updateFromArchive();
 
         // geometry
         final var layout = new GridPane();
@@ -187,7 +217,7 @@ class EsLogInstance implements AppInstance
         layout.add(endLabel, 2, 0);
         layout.add(endBox, 3, 0);
         GridPane.setHgrow(endBox, Priority.SOMETIMES);
-        layout.add(timesBtn, 4, 0);
+        // layout.add(timesBtn, 4, 0);
         layout.add(filterBtn, 5, 0);
 
         layout.add(msgList, 0, 1, 6, 1);
@@ -210,7 +240,7 @@ class EsLogInstance implements AppInstance
         final String jms_url = "failover:(tcp://sussrv04.ziti.uni-heidelberg.de:61616)";
         final String jms_user = null;
         final String jms_password = null;
-        final String jms_topic = "test";
+        final String jms_topic = "LOG";
 
         ElasticsearchModel<EventLogMessage> archive = null;
         if (null != url)
@@ -241,8 +271,8 @@ class EsLogInstance implements AppInstance
                         var thisTime = msg.getTime();
                         if (null != lastTime)
                         {
-                            msg.setDelta(lastTime.toEpochMilli()
-                                    - thisTime.toEpochMilli());
+                            msg.setDelta(thisTime.toEpochMilli()
+                                    - lastTime.toEpochMilli());
                         }
                         lastTime = thisTime;
                     }
@@ -277,6 +307,15 @@ class EsLogInstance implements AppInstance
     public AppDescriptor getAppDescriptor()
     {
         return app;
+    }
+
+    private Object openFilterDialog(ActionEvent e)
+    {
+        var dialog = new FilterDialog(model.getFilters());
+
+        var result = dialog.showAndWait();
+        result.ifPresent(model::setFilters);
+        return null;
     }
 
     void raise()

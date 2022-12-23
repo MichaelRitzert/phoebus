@@ -1,0 +1,10 @@
+<project default="app-configdb-pvvalidation">
+  <import file="../../../dependencies/ant_settings.xml"/>
+
+  <target name="app-configdb-pvvalidation" depends="compile-app">
+    <jar destfile="${build}/app-configdb-pvvalidation-${version}.jar">
+      <fileset dir="${classes}"/>
+      <fileset dir="${resources}"/>
+    </jar>
+  </target>
+</project>

@@ -198,7 +198,7 @@ public class EventLogMessage extends LogMessage
             {
                 continue;
             }
-            buf.append("\n").append(prop).append(": ")
+            buf.append("\n  ").append(prop).append(": ")
                     .append(getPropertyValue(prop));
         }
         return buf.toString();

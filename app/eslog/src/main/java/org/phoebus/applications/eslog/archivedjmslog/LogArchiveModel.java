@@ -34,7 +34,7 @@ public class LogArchiveModel extends MergedModel<EventLogMessage>
             {
                 Instant lastTime = this.messages.get(0).getTime();
                 Instant thisTime = msg.getTime();
-                msg.setDelta(thisTime.toEpochMilli() - lastTime.toEpochMilli());
+                msg.setDelta(lastTime.toEpochMilli() - thisTime.toEpochMilli());
             }
             this.messages.add(0, msg);
         }

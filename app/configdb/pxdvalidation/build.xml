@@ -1,0 +1,10 @@
+<project default="app-configdb-pxdvalidation">
+  <import file="../../../dependencies/ant_settings.xml"/>
+
+  <target name="app-configdb-pxdvalidation" depends="compile-app">
+    <jar destfile="${build}/app-configdb-pxdvalidation-${version}.jar">
+      <fileset dir="${classes}"/>
+      <fileset dir="${resources}"/>
+    </jar>
+  </target>
+</project>

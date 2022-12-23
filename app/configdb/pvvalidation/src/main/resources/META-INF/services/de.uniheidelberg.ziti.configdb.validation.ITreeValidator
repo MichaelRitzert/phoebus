@@ -1,0 +1,3 @@
+de.uniheidelberg.ziti.configdb.pvvalidation.EmptyNodeValidator
+de.uniheidelberg.ziti.configdb.pvvalidation.UniquePVValidator
+de.uniheidelberg.ziti.configdb.pvvalidation.ValidPVNameValidator

@@ -14,9 +14,11 @@
         <include>README*</include>
         <include>LICENSE*</include>
         <include>NOTICE*</include>
+        <include>*.png</include>
         <include>*.sh</include>
         <include>*.bat</include>
         <include>*.desktop</include>
+        <include>settings.ini</include>
       </includes>
     </fileSet>
     <fileSet>

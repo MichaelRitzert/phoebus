@@ -1,5 +1,6 @@
 package org.phoebus.applications.eslog.esclient;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URI;
@@ -7,11 +8,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
 import javax.json.Json;
 import javax.json.JsonArray;
+import javax.json.JsonArrayBuilder;
 import javax.json.JsonObject;
 
 /**
@@ -25,7 +29,9 @@ import javax.json.JsonObject;
  * {@link ElasticsearchClient#responseConsumer} function, so that all metadata
  * is available to the caller.
  *
- * Scrolling can be used if an unlimited number of results is requested.
+ * Point-in-time (PIT) logic is used for large queries. See
+ * {@link https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html}
+ * for details.
  *
  * @author Michael Ritzert
  */
@@ -37,32 +43,41 @@ public class ElasticsearchClient
     /** The name of the field in the query defining the scrolling page size. */
     protected static final String QUERY_PAGE_SIZE_FIELD = "size"; //$NON-NLS-1$
     /**
-     * The name of the field in the second and later query containing the scroll
+     * The name of the array in the second and later query containing the pit
+     * information.
+     */
+    protected static final String QUERY_PIT_OBJECT = "pit"; //$NON-NLS-1$
+    /**
+     * The name of the field in the second and later query containing the pit
      * id.
      */
-    protected static final String QUERY_SCROLL_ID = "scroll_id"; //$NON-NLS-1$
+    protected static final String QUERY_PIT_ID = "id"; //$NON-NLS-1$
     /**
-     * The name of the field in the second and later query containing the scroll
-     * settings.
-     */
-    protected static final String QUERY_SCROLL_PARAMETER = "scroll"; //$NON-NLS-1$
-    /**
-     * The name of the array within the {@link #RESPONSE_HITS_FIELD} field
+     * The name of the array within the {@link #RESPONSE_HITS_OBJECT} field
      * containing the actual hits.
      */
     protected static final String RESPONSE_HITS_ARRAY = "hits"; //$NON-NLS-1$
     /** The name of the field in the response containing the hit information. */
-    protected static final String RESPONSE_HITS_FIELD = "hits"; //$NON-NLS-1$
-    /** The field in the response containing the scroll id. */
-    protected static final String RESPONSE_SCROLL_ID = "_scroll_id"; //$NON-NLS-1$
-    /** The URL to access for the second and later scroll request. */
-    protected static final String SCROLL_URL = "/_search/scroll"; //$NON-NLS-1$
-    /**
-     * The URL parameter to add for the first request to request scrolling mode.
-     */
-    protected static final String SCROLL_URL_PARAMETER = "?scroll="; //$NON-NLS-1$
+    protected static final String RESPONSE_HITS_OBJECT = "hits"; //$NON-NLS-1$
+    /** The field in the response containing the pit id. */
+    protected static final String RESPONSE_PIT_ID = "pit_id"; //$NON-NLS-1$
+    /** The URL to access to create the point-in-time. */
+    protected static final String PIT_URL = "/_pit"; //$NON-NLS-1$
+    /** The pit field in the initial _pit query response. */
+    protected static final String PIT_PIT_ID = "id"; //$NON-NLS-1$
+    /** The keep-alive URI parameter. */
+    protected static final String PIT_TIMEOUT_PARAMETER = "?keep_alive="; //$NON-NLS-1$
+    /** The keep-alive JSON field name. */
+    protected static final String PIT_TIMEOUT_FIELD = "keep_alive"; //$NON-NLS-1$
     /** The URL part to append for search queries. */
     protected static final String SEARCH_URL = "/_search"; //$NON-NLS-1$
+
+    /** The name of the PIT search_after field.*/
+    protected static final String SEARCH_AFTER = "search_after"; //$NON-NLS-1$
+    /** The name of the sort field. */
+    protected static final String SORT = "sort"; //$NON-NLS-1$
+    /** The name of the track_total_hits setting field. */
+    protected static final String TRACK_TOTAL_HITS = "track_total_hits"; //$NON-NLS-1$
 
     /**
      * The {@link HttpClient} to use for HTTP(S) requests.
@@ -110,21 +125,21 @@ public class ElasticsearchClient
     /**
      * Expire the scroll context on the server.
      *
-     * @param scrollId
-     *            The context's scroll id. Passing {@code null} will lead to no
+     * @param pitId
+     *            The context's point-in-time id. Passing {@code null} will lead to no
      *            action being performed.
      */
-    protected void clearScrolling(String scrollId)
+    protected void clearScrolling(String pitId)
     {
-        if (null == scrollId)
+        if (null == pitId )
         {
             return;
         }
         try
         {
             JsonObject clear = Json.createObjectBuilder()
-                    .add(QUERY_SCROLL_ID, scrollId).build();
-            performQuery(SCROLL_URL, builder -> {
+                    .add(QUERY_PIT_ID, pitId).build();
+            performQuery(PIT_URL, builder -> {
                 return builder.method("DELETE", //$NON-NLS-1$
                         BodyPublishers.ofString(clear.toString()));
             });
@@ -163,40 +178,57 @@ public class ElasticsearchClient
             throw new IllegalArgumentException("query is required."); //$NON-NLS-1$
         }
 
-        // first query
-        JsonObject scrollRequest = query;
-        // TODO: properly encode all this
-        String uri = "/" + index + SEARCH_URL; //$NON-NLS-1$
-        if (null != this.scrollSettings)
-        {
-            if (query.containsKey(QUERY_PAGE_SIZE_FIELD))
-            {
-                LOGGER.warning(
-                        String.format("Removed user-provided '%s' field.", //$NON-NLS-1$
-                                QUERY_PAGE_SIZE_FIELD));
-            }
-            var nextQuery = Json.createObjectBuilder();
-            query.forEach(nextQuery::add);
-            nextQuery.add(QUERY_PAGE_SIZE_FIELD,
-                    this.scrollSettings.getPageSize());
-            query = nextQuery.build();
-            uri += SCROLL_URL_PARAMETER + this.scrollSettings.getTimeout();
+        Optional<String> pit_id = Optional.empty();
+
+        if (null != this.scrollSettings) {
+	        // first query: get the PIT ID
+	        // TODO: properly encode all this
+	        String uri = "/" + index + PIT_URL; //$NON-NLS-1$
+	        uri += PIT_TIMEOUT_PARAMETER + this.scrollSettings.getTimeout();
+	        var pit = performQuery(uri, builder -> { return builder.POST(BodyPublishers.noBody()); });
+	        pit_id = Optional.of(pit.getString(PIT_PIT_ID));
         }
 
+    	JsonArrayBuilder search_after = null;
         do
         {
-            String body = scrollRequest.toString();
+            var nextQuery = Json.createObjectBuilder();
+            query.forEach(nextQuery::add);
+            if (null != this.scrollSettings)
+            {
+                if (query.containsKey(QUERY_PAGE_SIZE_FIELD))
+                {
+                    LOGGER.warning(
+                            String.format("Removed user-provided '%s' field.", //$NON-NLS-1$
+                                    QUERY_PAGE_SIZE_FIELD));
+                }
+                nextQuery.add(QUERY_PAGE_SIZE_FIELD,
+                        this.scrollSettings.getPageSize());
+            }
+            if (pit_id.isPresent()) {
+	            nextQuery.add(QUERY_PIT_OBJECT, Json.createObjectBuilder()
+                        .add(QUERY_PIT_ID, pit_id.get())
+                        .add(PIT_TIMEOUT_FIELD, this.scrollSettings.getTimeout())
+                        );
+            }
+            if (null != search_after) {
+                nextQuery.add(SEARCH_AFTER, search_after);
+                nextQuery.add(TRACK_TOTAL_HITS, false);
+            }
+            final var body = nextQuery.build().toString();
             // perform the HTTP request
-            JsonObject result = performQuery(uri, builder -> {
+            // strictly speaking, the documentation says this is a "GET"
+            // request, but GET with body feels strange and POST works fine.
+            final var result = performQuery(SEARCH_URL, builder -> {
                 return builder.POST(BodyPublishers.ofString(body));
             });
-
-            // all following requests go to this URL with the scroll id as
-            // returned by handleResponse.
-            scrollRequest = handleResponse(result);
-            uri = SCROLL_URL;
-        }
-        while (null != scrollRequest);
+            // refresh!
+            if (pit_id.isPresent()) {
+                pit_id = Optional.of(result.getString(RESPONSE_PIT_ID));
+            }
+            search_after = handleResponse(result);
+        } while ((null != this.scrollSettings) && (null != search_after));
+        pit_id.ifPresent(this::clearScrolling);
     }
 
     /**
@@ -208,31 +240,11 @@ public class ElasticsearchClient
      *
      * @param result
      *            The response received from the server.
-     * @return If != null, use this String to perform the next query.
+     * @return "search_after" value to use in the next query.
      * @throws JSONException
      */
-    protected JsonObject handleResponse(JsonObject result)
+    protected JsonArrayBuilder handleResponse(JsonObject result)
     {
-        // default: no scrolling ⇒ no next request
-        JsonObject ret = null;
-        String scrollId = null;
-        // if we use scrolling, a _scroll_id is present and this has to be
-        // passed in the next request.
-        if (result.containsKey(RESPONSE_SCROLL_ID))
-        {
-            if (null == this.scrollSettings)
-            {
-                // weird things going on.
-                throw new RuntimeException(
-                        "Scrolling result received, but scrolling not configured."); //$NON-NLS-1$
-            }
-            scrollId = result.getString(RESPONSE_SCROLL_ID);
-            ret = Json.createObjectBuilder()
-                    .add(QUERY_SCROLL_PARAMETER,
-                            this.scrollSettings.getTimeout())
-                    .add(QUERY_SCROLL_ID, scrollId).build();
-        }
-
         synchronized (this)
         {
             if (null != this.responseConsumer)
@@ -242,28 +254,20 @@ public class ElasticsearchClient
                 {
                     // abort the query, if false is returned.
                     // (also guard against a null return.)
-                    clearScrolling(scrollId);
                     return null;
                 }
             }
         }
 
-        final JsonArray array = result.getJsonObject(RESPONSE_HITS_FIELD)
+        final JsonArray array = result.getJsonObject(RESPONSE_HITS_OBJECT)
                 .getJsonArray(RESPONSE_HITS_ARRAY);
         final int count = array.size();
         if (0 == count)
         {
-            // from the documentation
-            // https://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-scroll.html:
-            // "The size parameter allows you to
-            // configure the maximum number of hits to be returned with each
-            // batch of results. Each call to the scroll API returns the next
-            // batch of results until there are no more results left to return,
-            // ie the hits array is empty."
-            // ⇒ no results = we're done
-            clearScrolling(scrollId);
+        	// a query that returns no data ⇒ no further queries
             return null;
         }
+        // pass along all hits to the consumers
         for (int i = 0; i < count; ++i)
         {
             JsonObject msg = array.getJsonObject(i);
@@ -271,12 +275,14 @@ public class ElasticsearchClient
             if ((null == cont) || (!cont))
             {
                 // the user returning false signals to end the processing.
-                clearScrolling(scrollId);
                 return null;
             }
         }
-
-        return ret;
+        // the last hit's sort array contains the data to be used as
+        // "search_after" in the next query.
+        var ret = Json.createArrayBuilder();
+        array.getJsonObject(count - 1).getJsonArray(SORT).forEach(ret::add);
+	    return ret;
     }
 
     /**
@@ -313,9 +319,12 @@ public class ElasticsearchClient
         {
             try (var body = response.body())
             {
-                LOGGER.warning(body.toString());
+                new BufferedReader(
+                    new InputStreamReader(body, StandardCharsets.UTF_8))
+                        .lines()
+                        .forEach(LOGGER::warning);
             }
-            throw new RuntimeException(response.toString());
+            throw new RuntimeException("Query failed."); //$NON-NLS-1$
         }
         try (var body = response.body();
                 var reader = Json.createReader(new InputStreamReader(body)))

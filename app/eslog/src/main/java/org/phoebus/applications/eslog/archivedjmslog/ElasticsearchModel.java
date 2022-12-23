@@ -145,7 +145,7 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
     {
         var matches = Json.createArrayBuilder();
         Arrays.stream(filter.getPatterns()).forEach(matches::add);
-        return Json.createObjectBuilder().add("match",
+        return Json.createObjectBuilder().add("terms",
                 Json.createObjectBuilder().add(filter.getProperty(), matches))
                 .build();
     }

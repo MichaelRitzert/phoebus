@@ -1,2 +1,59 @@
----
-include: 'https://gitlab.esss.lu.se/ics-software/phoebus-build/raw/master/phoebus.gitlab-ci.yml'
+image: maven:3-amazoncorretto-17
+
+stages:
+    - build
+    - product
+    - services
+    - upload
+
+compile:
+    stage: build
+    script:
+        - echo org.phoebus.applications.update/current_version=$(date -u -d $CI_COMMIT_TIMESTAMP '+%Y-%m-%d %H:%M:%S') >> phoebus-product/settings.ini
+        - mvn --batch-mode clean verify -Djavafx.platform=linux -f dependencies/pom.xml
+        - mvn --batch-mode -DskipTests clean install
+    cache:
+        key: target-cache
+        paths:
+            - phoebus-product/target/*.zip
+            - services/*/target/*.tar.gz
+
+package_phoebus:
+    stage: product
+    script:
+        - /bin/true
+    cache:
+        key: target-cache
+        paths:
+            - phoebus-product/target/*.zip
+    artifacts:
+        paths:
+            - phoebus-product/target/product-*.zip
+    when: on_success
+
+upload_phoebus:
+    stage: upload
+    script:
+        - version=$(./get-version.sh)
+        - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file phoebus-product/target/product-*.zip ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/phoebus/${version}/phoebus.zip'
+    cache:
+        key: target-cache
+        paths:
+            - phoebus-product/target/*.zip
+    when: on_success
+    only:
+        refs:
+            - main
+
+package_services:
+    stage: services
+    script:
+        - /bin/true
+    cache:
+        key: target-cache
+        paths:
+            - services/*/target/*.tar.gz
+    artifacts:
+        paths:
+            - services/*/target/*.tar.gz
+    when: on_success
