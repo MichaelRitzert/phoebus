@@ -1,21 +1,27 @@
 package org.phoebus.applications.eslog.model;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+
 import javax.jms.JMSException;
 import javax.jms.MapMessage;
-import javax.json.JsonObject;
 
 import org.phoebus.applications.eslog.archivedjmslog.LogMessage;
 import org.phoebus.util.time.SecondsParser;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.node.TextNode;
+
 //import org.csstudio.logging.JMSLogMessage;
 //import org.csstudio.logging.es.archivedjmslog.LogMessage;
 
+@JsonDeserialize(using = CustomEventDeserializer.class)
 public class EventLogMessage extends LogMessage
 {
     /** Property for message ID in RDB */
@@ -46,18 +52,16 @@ public class EventLogMessage extends LogMessage
             "CLASS", "USER", "HOST", "APPLICATION-ID", "SEVERITY" };
 
     @SuppressWarnings("nls")
-    public static EventLogMessage fromElasticsearch(JsonObject json)
+    public static EventLogMessage fromElasticsearch(JsonParser parser)
+            throws IOException
     {
+        final var node = parser.getCodec().readTree(parser);
         EventLogMessage msg = new EventLogMessage();
-        var source = json.getJsonObject("_source");
         for (String name : EventLogMessage.PROPERTY_NAMES)
         {
-            if (source.containsKey(name))
-            {
-                msg.properties.put(name, source.getString(name));
-            }
+            final var val = (TextNode)node.get(name);
+            if (null != val) msg.properties.put(name, val.textValue());
         }
-        msg.properties.put("ID", json.getString("_id"));
         msg.verify();
         return msg;
     }

@@ -4,8 +4,6 @@ import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 
-import javax.json.Json;
-import javax.json.JsonObject;
 import org.phoebus.applications.eslog.archivedjmslog.ElasticsearchModel;
 import org.phoebus.applications.eslog.archivedjmslog.JMSReceiverPool;
 import org.phoebus.applications.eslog.archivedjmslog.LiveModel;
@@ -16,6 +14,9 @@ import org.phoebus.framework.spi.AppInstance;
 import org.phoebus.ui.docking.DockItem;
 import org.phoebus.ui.docking.DockPane;
 
+import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.query_dsl.RangeQuery;
+import co.elastic.clients.json.JsonData;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
@@ -171,7 +172,8 @@ class EsLogInstance implements AppInstance
         filterBtn.setMnemonicParsing(true);
         filterBtn.setOnAction(this::openFilterDialog);
 
-        final var msgList = new TableView<EventLogMessage>(model.getObservable());
+        final var msgList = new TableView<EventLogMessage>(
+                model.getObservable());
         var colDate = new TableColumn<EventLogMessage, String>("Date");
         colDate.setMinWidth(170);
         colDate.setCellValueFactory(new LogValueFactory(EventLogMessage.DATE));
@@ -235,7 +237,7 @@ class EsLogInstance implements AppInstance
     @SuppressWarnings("nls")
     public LogArchiveModel createModel()
     {
-        final String url = "https://sussrv04.ziti.uni-heidelberg.de";
+        final String url = "sussrv04.ziti.uni-heidelberg.de";
         final String index = "messagelog";
         final String jms_url = "failover:(tcp://sussrv04.ziti.uni-heidelberg.de:61616)";
         final String jms_user = null;
@@ -245,20 +247,19 @@ class EsLogInstance implements AppInstance
         ElasticsearchModel<EventLogMessage> archive = null;
         if (null != url)
         {
-            archive = new ElasticsearchModel<EventLogMessage>(url, index,
-                    "CREATETIME", //$NON-NLS-1$
-                    EventLogMessage::fromElasticsearch)
+            archive = new ElasticsearchModel<EventLogMessage>(url, index, "CREATETIME") //$NON-NLS-1$
             {
                 @Override
-                protected JsonObject getTimeQuery(Instant from, Instant to)
+                protected Query getTimeQuery(Instant from, Instant to)
                 {
                     var df = new SimpleDateFormat(EventLogMessage.DATE_FORMAT);
-                    return Json.createObjectBuilder().add("range", Json
-                            .createObjectBuilder()
-                            .add(this.dateField, Json.createObjectBuilder()
-                                    .add("gte", df.format(from.toEpochMilli()))
-                                    .add("lte", df.format(to.toEpochMilli()))))
-                            .build();
+                    return RangeQuery
+                            .of(r -> r.field(this.dateField)
+                                    .gte(JsonData
+                                            .of(df.format(from.toEpochMilli())))
+                                    .lte(JsonData
+                                            .of(df.format(to.toEpochMilli()))))
+                            ._toQuery();
                 }
 
                 @Override
