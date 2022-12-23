@@ -16,7 +16,7 @@ compile:
         key: target-cache
         paths:
             - phoebus-product/target/*.zip
-            - services/*/target/*.zip
+            - services/*/target/*.tar.gz
 
 package_phoebus:
     stage: product
@@ -52,8 +52,8 @@ package_services:
     cache:
         key: target-cache
         paths:
-            - services/*/target/*.zip
+            - services/*/target/*.tar.gz
     artifacts:
         paths:
-            - services/*/target/*.zip
+            - services/*/target/*.tar.gz
     when: on_success
