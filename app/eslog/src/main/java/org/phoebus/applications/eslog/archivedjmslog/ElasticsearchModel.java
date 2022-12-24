@@ -15,7 +15,6 @@ import org.phoebus.framework.jobs.Job;
 import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.framework.jobs.JobMonitor;
 import org.phoebus.framework.jobs.JobRunnable;
-
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.Time;
@@ -46,6 +45,8 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
     protected final String dateField;
     protected final String server;
     protected final String index;
+    protected final int port;
+    protected final boolean https;
 
     protected Job queryJob;
     protected Class<T> parameterType;
@@ -53,7 +54,8 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
     protected List<T> messages;
 
     @SuppressWarnings("unchecked")
-    public ElasticsearchModel(String server, String index, String dateField)
+    public ElasticsearchModel(String server, String index, int port,
+            boolean https, String dateField)
     {
         Activator.checkParameterString(dateField, "dateField"); //$NON-NLS-1$
         Activator.checkParameterString(index, "index"); //$NON-NLS-1$
@@ -61,6 +63,8 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
         this.dateField = dateField;
         this.index = index;
         this.server = server;
+        this.port = port;
+        this.https = https;
         this.parameterType = ((Class<T>) ((ParameterizedType) getClass()
                 .getGenericSuperclass()).getActualTypeArguments()[0]);
     }
@@ -176,7 +180,10 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
                         {
                             final var restClient = RestClient.builder(
                                     new HttpHost(ElasticsearchModel.this.server,
-                                            443, "https"))
+                                            ElasticsearchModel.this.port,
+                                            ElasticsearchModel.this.https
+                                                    ? "https"
+                                                    : "http"))
                                     .build();
                             final var transport = new RestClientTransport(
                                     restClient, new JacksonJsonpMapper());

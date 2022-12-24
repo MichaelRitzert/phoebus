@@ -237,17 +237,18 @@ class EsLogInstance implements AppInstance
     @SuppressWarnings("nls")
     public LogArchiveModel createModel()
     {
-        final String url = "sussrv04.ziti.uni-heidelberg.de";
-        final String index = "messagelog";
         final String jms_url = "failover:(tcp://sussrv04.ziti.uni-heidelberg.de:61616)";
         final String jms_user = null;
         final String jms_password = null;
         final String jms_topic = "LOG";
 
         ElasticsearchModel<EventLogMessage> archive = null;
-        if (null != url)
+        if (null != EsLogPreferences.es_server)
         {
-            archive = new ElasticsearchModel<EventLogMessage>(url, index, "CREATETIME") //$NON-NLS-1$
+            archive = new ElasticsearchModel<EventLogMessage>(
+                    EsLogPreferences.es_server, EsLogPreferences.es_index,
+                    EsLogPreferences.es_port, EsLogPreferences.es_https,
+                    "CREATETIME") //$NON-NLS-1$
             {
                 @Override
                 protected Query getTimeQuery(Instant from, Instant to)
