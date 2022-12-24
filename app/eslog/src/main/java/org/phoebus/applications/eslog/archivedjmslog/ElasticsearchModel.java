@@ -18,8 +18,7 @@ import org.phoebus.framework.jobs.JobRunnable;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.FieldValue;
-import co.elastic.clients.elasticsearch._types.SortOptions;
-import co.elastic.clients.elasticsearch._types.SortOrder;
+import co.elastic.clients.elasticsearch._types.Time;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.MatchQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
@@ -42,7 +41,7 @@ import co.elastic.clients.transport.rest_client.RestClientTransport;
 public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
 {
     /** Number of hits per page when scrolling is used. */
-    protected static final int PAGE_SIZE = 10000;
+    protected static final int PAGE_SIZE = 1000;
 
     protected final String dateField;
     protected final String server;
@@ -73,7 +72,7 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
      * results is implemented. Override to change the query.
      */
     @SuppressWarnings("nls")
-    protected Query buildQuery(Instant from, Instant to, long maxResults)
+    protected Query buildQuery(Instant from, Instant to)
     {
         var query = new Query.Builder();
         var bool = new BoolQuery.Builder().must(getTimeQuery(from, to));
@@ -161,7 +160,7 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
     }
 
     @Override
-    public void refresh(Instant from, Instant to, long maxResults)
+    public void refresh(Instant from, Instant to)
     {
         Activator.checkParameter(from, "from"); //$NON-NLS-1$
         Activator.checkParameter(to, "to"); //$NON-NLS-1$
@@ -184,27 +183,32 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
                             final var client = new ElasticsearchClient(
                                     transport);
 
-                            final var query = buildQuery(from, to, maxResults);
-                            var searchBuilder = new SearchRequest.Builder()
-                                    .index(index).query(query);
-                            if (0 < maxResults)
+                            final Time keepAlive = Time.of(t -> t.time("60s"));
+                            final var query = buildQuery(from, to);
+                            final var pitResult = client.openPointInTime(
+                                    f -> f.index(index).keepAlive(keepAlive));
+                            final var pitId = pitResult.id();
+
+                            final var result = new LinkedList<T>();
+                            boolean done = false;
+                            while (!done)
                             {
-                                System.out.println("max: " + maxResults);
-                                searchBuilder = searchBuilder
-                                        .size((int) maxResults)
-                                        .sort(SortOptions.of(s -> s.field(f -> f
-                                                .field(ElasticsearchModel.this.dateField)
-                                                .order(SortOrder.Desc))));
+                                final var request = SearchRequest.of(r -> r
+                                        .query(query)
+                                        .pit(p -> p.id(pitId)
+                                                .keepAlive(keepAlive))
+                                        .size(PAGE_SIZE).from(result.size()));
+                                final var search = client.search(request,
+                                        parameterType);
+                                result.addAll(search.hits().hits().stream()
+                                        .map(Hit::source)
+                                        .collect(Collectors.toList()));
+                                done = search.hits().total().value() == result
+                                        .size();
                             }
-                            final var search = client.search(
-                                    searchBuilder.build(), parameterType);
-                            final var result = search.hits().hits().stream()
-                                    .map(Hit::source)
-                                    .collect(Collectors.toList());
-                            if (0 >= maxResults)
-                            {
-                                Collections.sort(result);
-                            }
+                            client.closePointInTime(p -> p.id(pitId));
+
+                            Collections.sort(result);
                             synchronized (ElasticsearchModel.this)
                             {
                                 ElasticsearchModel.this.messages = result;

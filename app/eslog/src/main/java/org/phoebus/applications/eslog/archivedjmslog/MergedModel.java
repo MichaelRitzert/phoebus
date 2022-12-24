@@ -102,9 +102,9 @@ public class MergedModel<T extends LogMessage>
         return this.filters;
     }
 
-    protected void getFromArchive(Instant from, Instant to, long maxResults)
+    protected void getFromArchive(Instant from, Instant to)
     {
-        this.archive.refresh(from, to, maxResults);
+        this.archive.refresh(from, to);
     }
 
     @SuppressWarnings("unchecked")
@@ -227,7 +227,7 @@ public class MergedModel<T extends LogMessage>
         if (null != this.archive)
         {
             this.archive.refresh(timeSpecToInstant(this.startSpec),
-                    timeSpecToInstant(this.endSpec), 0);
+                    timeSpecToInstant(this.endSpec));
         }
     }
 }

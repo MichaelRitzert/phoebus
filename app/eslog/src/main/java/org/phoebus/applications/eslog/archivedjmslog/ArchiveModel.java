@@ -32,12 +32,8 @@ public abstract class ArchiveModel<T extends LogMessage> extends Model
      *            The start time.
      * @param to
      *            The end time.
-     * @param maxResults
-     *            The maximum number of results to fetch. The most recent
-     *            results within the time interval will be returned. Set to 0 to
-     *            return all results in the defined time interval.
      */
-    public abstract void refresh(Instant from, Instant to, long maxResults);
+    public abstract void refresh(Instant from, Instant to);
 
     public void removeListener(ArchiveModelListener<T> listener)
     {
