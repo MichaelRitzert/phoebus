@@ -284,8 +284,7 @@ class EsLogInstance implements AppInstance
         }
         else
         {
-            // TODO Activator.getLogger().config("No archive URL configured.");
-            // //$NON-NLS-1$
+            Activator.logger.config("No archive URL configured."); //$NON-NLS-1$
         }
 
         LiveModel<EventLogMessage> live = null;

@@ -5,12 +5,13 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Function;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import javax.jms.JMSException;
 import javax.jms.MapMessage;
 import javax.jms.Message;
 import javax.jms.Topic;
+
+import org.phoebus.applications.eslog.Activator;
 
 /**
  * A model receiving log messages via JMS.
@@ -70,7 +71,7 @@ public class LiveModel<T extends LogMessage> extends Model
                 }
                 catch (Throwable ex)
                 {
-                    Activator.getLogger()
+                    Activator.logger
                             .warning("Notification failed: " + ex.getMessage()); //$NON-NLS-1$
                 }
             });
@@ -168,8 +169,7 @@ public class LiveModel<T extends LogMessage> extends Model
         }
         catch (Throwable ex)
         {
-            Logger.getLogger(Activator.ID).log(Level.SEVERE,
-                    "Message handling error", ex); //$NON-NLS-1$
+            Activator.logger.log(Level.SEVERE, "Message handling error", ex); //$NON-NLS-1$
         }
     }
 
@@ -194,8 +194,7 @@ public class LiveModel<T extends LogMessage> extends Model
         }
         else
         {
-            Logger.getLogger(Activator.ID).log(Level.WARNING,
-                    "Message type {0} not handled", //$NON-NLS-1$
+            Activator.logger.log(Level.WARNING, "Message type {0} not handled", //$NON-NLS-1$
                     message.getClass().getName());
             return null;
         }

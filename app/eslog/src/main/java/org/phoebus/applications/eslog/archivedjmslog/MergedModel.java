@@ -10,8 +10,8 @@ import java.util.Iterator;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Logger;
 
+import org.phoebus.applications.eslog.Activator;
 import org.phoebus.util.time.TimeParser;
 
 import javafx.collections.FXCollections;
@@ -68,7 +68,7 @@ public class MergedModel<T extends LogMessage>
             // about it.
             return;
         }
-        Logger.getLogger(Activator.ID)
+        Activator.logger
                 .fine(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
 
         long expired = 0L;
@@ -88,8 +88,7 @@ public class MergedModel<T extends LogMessage>
                 ++expired;
             }
         }
-        Logger.getLogger(Activator.ID)
-                .fine(String.format("%d messages expired.", expired)); //$NON-NLS-1$
+        Activator.logger.fine(String.format("%d messages expired.", expired)); //$NON-NLS-1$
     }
 
     public String getEndSpec()
@@ -193,12 +192,13 @@ public class MergedModel<T extends LogMessage>
             throws IllegalArgumentException
     {
         var parsed = TimeParser.parseInstantOrTemporalAmount(spec);
-        if ((null == parsed) || (parsed.equals(Duration.ZERO) && !TimeParser.NOW.equals(spec)))
+        if ((null == parsed) || (parsed.equals(Duration.ZERO)
+                && !TimeParser.NOW.equals(spec)))
         {
             var errorText = String.format(
                     "Time specification cannot be parsed: %s", //$NON-NLS-1$
                     spec);
-            Logger.getLogger(Activator.ID).info(errorText);
+            Activator.logger.info(errorText);
             throw new IllegalArgumentException(errorText);
         }
 

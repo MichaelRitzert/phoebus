@@ -2,6 +2,8 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.util.function.Function;
 
+import org.phoebus.applications.eslog.Activator;
+
 /** A filter that can be used on {@link LogMessage}. */
 public abstract class PropertyFilter
 {

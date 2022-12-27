@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import org.apache.http.HttpHost;
 import org.elasticsearch.client.RestClient;
+import org.phoebus.applications.eslog.Activator;
 import org.phoebus.framework.jobs.Job;
 import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.framework.jobs.JobMonitor;

@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import javax.jms.Connection;
 import javax.jms.ExceptionListener;
@@ -24,6 +23,7 @@ import javax.jms.MessageListener;
 import javax.jms.Session;
 import javax.jms.Topic;
 
+import org.phoebus.applications.eslog.Activator;
 import org.phoebus.applications.eslog.util.JMSConnectionFactory;
 import org.phoebus.applications.eslog.util.JMSConnectionListener;
 
@@ -75,7 +75,7 @@ public class JMSReceiver
             final String password)
     {
         Activator.checkParameterString(url, "url"); //$NON-NLS-1$
-        Logger.getLogger(Activator.ID)
+        Activator.logger
                 .info(String.format("Creating JMS receiver for '%s'.", url)); //$NON-NLS-1$
         this.url = url;
         this.user = user;
@@ -189,8 +189,7 @@ public class JMSReceiver
             }
             catch (Exception ex)
             {
-                Logger.getLogger(Activator.ID).log(Level.WARNING,
-                        "JMS shutdown error", ex); //$NON-NLS-1$
+                Activator.logger.log(Level.WARNING, "JMS shutdown error", ex); //$NON-NLS-1$
             }
         }
     }
@@ -211,7 +210,7 @@ public class JMSReceiver
     @Override
     public void linkDown()
     {
-        Logger.getLogger(Activator.ID).warning("JMS disconnected."); //$NON-NLS-1$
+        Activator.logger.warning("JMS disconnected."); //$NON-NLS-1$
         this.server_name = "disconnected";
         fireModelChanged();
     }
@@ -221,7 +220,7 @@ public class JMSReceiver
     @Override
     public void linkUp(final String server)
     {
-        Logger.getLogger(Activator.ID).info("JMS connected to " + server + "."); //$NON-NLS-1$
+        Activator.logger.info("JMS connected to " + server + "."); //$NON-NLS-1$
         this.server_name = server;
         fireModelChanged();
     }
@@ -230,7 +229,7 @@ public class JMSReceiver
     @Override
     public void onException(final JMSException ex)
     {
-        Logger.getLogger(Activator.ID).log(Level.SEVERE, "JMS Exception", ex); //$NON-NLS-1$
+        Activator.logger.log(Level.SEVERE, "JMS Exception", ex); //$NON-NLS-1$
     }
 
     /** @see MessageListener */
@@ -244,7 +243,7 @@ public class JMSReceiver
         }
         catch (JMSException ex)
         {
-            Logger.getLogger(Activator.ID).log(Level.SEVERE, "JMS Exception", //$NON-NLS-1$
+            Activator.logger.log(Level.SEVERE, "JMS Exception", //$NON-NLS-1$
                     ex);
             return;
         }
@@ -295,7 +294,7 @@ public class JMSReceiver
                 }
                 catch (Exception ex)
                 {
-                    Logger.getLogger(Activator.ID).log(Level.SEVERE,
+                    Activator.logger.log(Level.SEVERE,
                             "JMSMonitorConnector thread error", ex);
                 }
             }
@@ -330,7 +329,7 @@ public class JMSReceiver
                         Topic t;
                         try
                         {
-                            Logger.getLogger(Activator.ID).info(String.format(
+                            Activator.logger.info(String.format(
                                     "Creating consumer for '%s'.", topic)); //$NON-NLS-1$
                             t = this.session.createTopic(topic);
                             c = this.session.createConsumer(t);

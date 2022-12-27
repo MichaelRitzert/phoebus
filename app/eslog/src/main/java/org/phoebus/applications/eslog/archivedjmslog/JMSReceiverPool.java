@@ -3,6 +3,8 @@ package org.phoebus.applications.eslog.archivedjmslog;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.phoebus.applications.eslog.Activator;
+
 /** Lets several clients share one JMS connection. */
 public class JMSReceiverPool
 {
