@@ -1,5 +1,6 @@
 package org.phoebus.applications.eslog;
 
+import java.net.MalformedURLException;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
@@ -243,44 +244,50 @@ class EsLogInstance implements AppInstance
         final String jms_topic = "LOG";
 
         ElasticsearchModel<EventLogMessage> archive = null;
-        if (null != EsLogPreferences.es_server)
+        if (null != EsLogPreferences.es_url)
         {
-            archive = new ElasticsearchModel<EventLogMessage>(
-                    EsLogPreferences.es_server, EsLogPreferences.es_index,
-                    EsLogPreferences.es_port, EsLogPreferences.es_https,
-                    "CREATETIME") //$NON-NLS-1$
+            try
             {
-                @Override
-                protected Query getTimeQuery(Instant from, Instant to)
+                archive = new ElasticsearchModel<EventLogMessage>(
+                        EsLogPreferences.es_url, EsLogPreferences.es_index,
+                        "CREATETIME") //$NON-NLS-1$
                 {
-                    var df = new SimpleDateFormat(EventLogMessage.DATE_FORMAT);
-                    return RangeQuery
-                            .of(r -> r.field(this.dateField)
-                                    .gte(JsonData
-                                            .of(df.format(from.toEpochMilli())))
-                                    .lte(JsonData
-                                            .of(df.format(to.toEpochMilli()))))
-                            ._toQuery();
-                }
-
-                @Override
-                public EventLogMessage[] getMessages()
-                {
-                    EventLogMessage[] result = super.getMessages();
-                    Instant lastTime = null;
-                    for (EventLogMessage msg : result)
+                    @Override
+                    protected Query getTimeQuery(Instant from, Instant to)
                     {
-                        var thisTime = msg.getTime();
-                        if (null != lastTime)
-                        {
-                            msg.setDelta(thisTime.toEpochMilli()
-                                    - lastTime.toEpochMilli());
-                        }
-                        lastTime = thisTime;
+                        var df = new SimpleDateFormat(EventLogMessage.DATE_FORMAT);
+                        return RangeQuery
+                                .of(r -> r.field(this.dateField)
+                                        .gte(JsonData
+                                                .of(df.format(from.toEpochMilli())))
+                                        .lte(JsonData
+                                                .of(df.format(to.toEpochMilli()))))
+                                ._toQuery();
                     }
-                    return result;
-                }
-            };
+
+                    @Override
+                    public EventLogMessage[] getMessages()
+                    {
+                        EventLogMessage[] result = super.getMessages();
+                        Instant lastTime = null;
+                        for (EventLogMessage msg : result)
+                        {
+                            var thisTime = msg.getTime();
+                            if (null != lastTime)
+                            {
+                                msg.setDelta(thisTime.toEpochMilli()
+                                        - lastTime.toEpochMilli());
+                            }
+                            lastTime = thisTime;
+                        }
+                        return result;
+                    }
+                };
+            }
+            catch (MalformedURLException e)
+            {
+                Activator.logger.warning("Invalid archive URL configured."); //$NON-NLS-1$
+            }
         }
         else
         {

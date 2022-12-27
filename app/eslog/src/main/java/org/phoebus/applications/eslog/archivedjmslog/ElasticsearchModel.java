@@ -2,6 +2,8 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.ParameterizedType;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedList;
@@ -47,7 +49,7 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
     protected final String server;
     protected final String index;
     protected final int port;
-    protected final boolean https;
+    protected final String protocol;
 
     protected Job queryJob;
     protected Class<T> parameterType;
@@ -55,17 +57,19 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
     protected List<T> messages;
 
     @SuppressWarnings("unchecked")
-    public ElasticsearchModel(String server, String index, int port,
-            boolean https, String dateField)
+    public ElasticsearchModel(String es_url, String index, String dateField)
+            throws MalformedURLException
     {
         Activator.checkParameterString(dateField, "dateField"); //$NON-NLS-1$
         Activator.checkParameterString(index, "index"); //$NON-NLS-1$
-        Activator.checkParameterString(server, "server"); //$NON-NLS-1$
+        Activator.checkParameterString(es_url, "es_url"); //$NON-NLS-1$
         this.dateField = dateField;
+        final var url = new URL(es_url);
         this.index = index;
-        this.server = server;
-        this.port = port;
-        this.https = https;
+        this.server = url.getHost();
+        final var port = url.getPort();
+        this.port = (port != -1) ? port : 9200;
+        this.protocol = url.getProtocol();
         this.parameterType = ((Class<T>) ((ParameterizedType) getClass()
                 .getGenericSuperclass()).getActualTypeArguments()[0]);
     }
@@ -179,12 +183,11 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
                         @Override
                         public void run(JobMonitor monitor) throws Exception
                         {
-                            final var restClient = RestClient.builder(
-                                    new HttpHost(ElasticsearchModel.this.server,
+                            final var restClient = RestClient
+                                    .builder(new HttpHost(
+                                            ElasticsearchModel.this.server,
                                             ElasticsearchModel.this.port,
-                                            ElasticsearchModel.this.https
-                                                    ? "https"
-                                                    : "http"))
+                                            ElasticsearchModel.this.protocol))
                                     .build();
                             final var transport = new RestClientTransport(
                                     restClient, new JacksonJsonpMapper());

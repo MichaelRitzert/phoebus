@@ -5,10 +5,8 @@ import org.phoebus.framework.preferences.Preference;
 
 public class EsLogPreferences
 {
-    @Preference static protected String es_server;
+    @Preference static protected String es_url;
     @Preference static protected String es_index;
-    @Preference static protected int es_port;
-    @Preference static protected boolean es_https;
 
     static
     {
