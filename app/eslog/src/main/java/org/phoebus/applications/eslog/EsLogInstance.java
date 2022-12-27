@@ -238,10 +238,6 @@ class EsLogInstance implements AppInstance
     @SuppressWarnings("nls")
     public LogArchiveModel createModel()
     {
-        final String jms_url = "failover:(tcp://sussrv04.ziti.uni-heidelberg.de:61616)";
-        final String jms_user = null;
-        final String jms_password = null;
-        final String jms_topic = "LOG";
 
         ElasticsearchModel<EventLogMessage> archive = null;
         if (null != EsLogPreferences.es_url)
@@ -295,17 +291,17 @@ class EsLogInstance implements AppInstance
         }
 
         LiveModel<EventLogMessage> live = null;
-        if (null != jms_url)
+        if (!EsLogPreferences.jms_url.isEmpty())
         {
-            var receiver = JMSReceiverPool.getReceiver(jms_url, jms_user,
-                    jms_password, jms_topic);
-            live = new LiveModel<>(receiver, jms_topic, "CREATETIME",
-                    EventLogMessage::fromJMS);
+            var receiver = JMSReceiverPool.getReceiver(EsLogPreferences.jms_url,
+                    EsLogPreferences.jms_user, EsLogPreferences.jms_password,
+                    EsLogPreferences.jms_topic);
+            live = new LiveModel<>(receiver, EsLogPreferences.jms_topic,
+                    "CREATETIME", EventLogMessage::fromJMS);
         }
         else
         {
-            // TODO Activator.getLogger().config("No JMS URL configured.");
-            // //$NON-NLS-1$
+            Activator.logger.config("No JMS URL configured."); //$NON-NLS-1$
         }
 
         return new LogArchiveModel(archive, live);
