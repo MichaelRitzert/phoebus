@@ -251,13 +251,14 @@ class EsLogInstance implements AppInstance
                     @Override
                     protected Query getTimeQuery(Instant from, Instant to)
                     {
-                        var df = new SimpleDateFormat(EventLogMessage.DATE_FORMAT);
+                        var df = new SimpleDateFormat(
+                                EventLogMessage.DATE_FORMAT);
                         return RangeQuery
                                 .of(r -> r.field(this.dateField)
-                                        .gte(JsonData
-                                                .of(df.format(from.toEpochMilli())))
-                                        .lte(JsonData
-                                                .of(df.format(to.toEpochMilli()))))
+                                        .gte(JsonData.of(
+                                                df.format(from.toEpochMilli())))
+                                        .lte(JsonData.of(
+                                                df.format(to.toEpochMilli()))))
                                 ._toQuery();
                     }
 

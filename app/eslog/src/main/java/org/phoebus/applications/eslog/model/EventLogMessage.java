@@ -59,7 +59,7 @@ public class EventLogMessage extends LogMessage
         EventLogMessage msg = new EventLogMessage();
         for (String name : EventLogMessage.PROPERTY_NAMES)
         {
-            final var val = (TextNode)node.get(name);
+            final var val = (TextNode) node.get(name);
             if (null != val) msg.properties.put(name, val.textValue());
         }
         msg.verify();
