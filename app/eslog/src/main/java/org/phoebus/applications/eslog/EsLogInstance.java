@@ -205,7 +205,9 @@ class EsLogInstance implements AppInstance
         msgList.getColumns().add(colDelta);
 
         msgList.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        msgList.getSortOrder().add(colDate);
 
+        model.addChangeListener(msgList::sort);
         model.updateFromArchive();
 
         // geometry

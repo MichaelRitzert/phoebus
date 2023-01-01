@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.time.temporal.TemporalAmount;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +26,7 @@ public class MergedModel<T extends LogMessage>
     protected ArchiveModel<T> archive;
     protected LiveModel<T> live;
     protected ObservableList<T> messages = FXCollections.observableArrayList();
+    protected List<Runnable> messagesChangedListeners = new LinkedList<>();
     protected String startSpec = "-8 hour"; //$NON-NLS-1$
     protected String endSpec = TimeParser.NOW;
 
@@ -53,6 +56,14 @@ public class MergedModel<T extends LogMessage>
 
         this.parameterType = ((Class<T>) ((ParameterizedType) getClass()
                 .getGenericSuperclass()).getActualTypeArguments()[0]);
+    }
+
+    public void addChangeListener(final Runnable r)
+    {
+        synchronized (this.messagesChangedListeners)
+        {
+            this.messagesChangedListeners.add(r);
+        }
     }
 
     protected void expireMessages()
@@ -125,6 +136,7 @@ public class MergedModel<T extends LogMessage>
     public void messagesRetrieved(ArchiveModel<T> model)
     {
         this.messages.addAll(Arrays.asList(model.getMessages()));
+        notifyListeners();
     }
 
     @Override
@@ -138,6 +150,19 @@ public class MergedModel<T extends LogMessage>
         synchronized (this.messages)
         {
             this.messages.add(msg);
+        }
+        notifyListeners();
+    }
+
+    protected void notifyListeners()
+    {
+        synchronized (this.messagesChangedListeners)
+        {
+            System.out.println("Notify " + this.messagesChangedListeners.size());
+            for (final var r : this.messagesChangedListeners)
+            {
+                r.run();
+            }
         }
     }
 
