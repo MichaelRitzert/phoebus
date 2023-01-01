@@ -158,7 +158,6 @@ public class MergedModel<T extends LogMessage>
     {
         synchronized (this.messagesChangedListeners)
         {
-            System.out.println("Notify " + this.messagesChangedListeners.size());
             for (final var r : this.messagesChangedListeners)
             {
                 r.run();

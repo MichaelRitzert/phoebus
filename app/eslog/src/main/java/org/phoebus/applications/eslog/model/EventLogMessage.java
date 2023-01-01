@@ -76,7 +76,6 @@ public class EventLogMessage extends LogMessage
             }
             msg.properties.put("ID", message.getJMSMessageID()); //$NON-NLS-1$
             final var DATE = message.getString(EventLogMessage.DATE);
-            System.out.println(DATE);
             try
             {
                 msg.date = Instant.parse(DATE);

@@ -236,7 +236,6 @@ class EsLogInstance implements AppInstance
     @SuppressWarnings("nls")
     public LogArchiveModel createModel()
     {
-
         ElasticsearchModel<EventLogMessage> archive = null;
         if (null != EsLogPreferences.es_url)
         {
