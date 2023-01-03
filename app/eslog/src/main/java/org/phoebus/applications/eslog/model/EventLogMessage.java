@@ -5,8 +5,10 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 
 import javax.jms.JMSException;
 import javax.jms.MapMessage;
@@ -133,6 +135,9 @@ public class EventLogMessage extends LogMessage
             return false;
         }
         EventLogMessage msg = (EventLogMessage) other;
+        if (this.date != msg.date) {
+            return false;
+        }
         for (String s : EventLogMessage.PROPERTY_NAMES)
         {
             if (!this.getPropertyValue(s).equals(msg.getPropertyValue(s)))
@@ -146,7 +151,10 @@ public class EventLogMessage extends LogMessage
     /** @return Iterator over all properties in this message */
     public Iterator<String> getProperties()
     {
-        return this.properties.keySet().iterator();
+        Set<String> keys = new HashSet<>();
+        keys.addAll(this.properties.keySet());
+        keys.add(EventLogMessage.DATE);
+        return keys.iterator();
     }
 
     @Override
@@ -173,7 +181,7 @@ public class EventLogMessage extends LogMessage
     @Override
     public int hashCode()
     {
-        return this.properties.hashCode();
+        return this.properties.hashCode() ^ this.date.hashCode();
     }
 
     /**
