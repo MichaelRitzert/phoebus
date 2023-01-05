@@ -20,9 +20,6 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 
 public class EventLogMessage extends LogMessage
 {
-    /** Property for message ID in RDB */
-    public static final String ID = "ID"; //$NON-NLS-1$
-
     /** Property for Time when message was added to log */
     public static final String DATE = "CREATETIME"; //$NON-NLS-1$
 
@@ -135,7 +132,8 @@ public class EventLogMessage extends LogMessage
             return false;
         }
         EventLogMessage msg = (EventLogMessage) other;
-        if (this.date != msg.date) {
+        if (this.date != msg.date)
+        {
             return false;
         }
         for (String s : EventLogMessage.PROPERTY_NAMES)
@@ -200,16 +198,11 @@ public class EventLogMessage extends LogMessage
     public String toString()
     {
         StringBuilder buf = new StringBuilder();
-        buf.append("Message ").append(this.getPropertyValue(EventLogMessage.ID))
-                .append(":");
+        buf.append("Message:");
         Iterator<String> props = getProperties();
         while (props.hasNext())
         {
             String prop = props.next();
-            if (EventLogMessage.ID.equals(prop))
-            {
-                continue;
-            }
             buf.append("\n  ").append(prop).append(": ")
                     .append(getPropertyValue(prop));
         }

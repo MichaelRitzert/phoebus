@@ -24,6 +24,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableColumn.CellDataFeatures;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.util.Callback;
@@ -91,11 +92,13 @@ class EsLogInstance implements AppInstance
                         // TODO: selection, … in other words, make it usable
 
                         this.setText(item);
+                        this.setTooltip(new Tooltip(this.getTableRow().getItem().toString()));
                     }
                     else
                     {
                         this.setText(null);
                         this.setStyle(null);
+                        this.setTooltip(null);
                     }
                 }
             };
