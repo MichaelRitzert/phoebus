@@ -17,6 +17,9 @@ import java.util.logging.Logger;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.apache.commons.compress.compressors.CompressorInputStream;
+import org.apache.commons.compress.compressors.CompressorStreamFactory;
+
 //import org.apache.commons.compress.compressors.CompressorInputStream;
 //import org.apache.commons.compress.compressors.CompressorStreamFactory;
 
@@ -215,14 +218,12 @@ public class DBReader implements AutoCloseable
                     }
                     else if (CDATA_CONVERSION_BZIP2 == conversion)
                     {
-                        /*
-                         * TODO try (CompressorInputStream unzipped = new
-                         * CompressorStreamFactory()
-                         * .createCompressorInputStream(
-                         * CompressorStreamFactory.BZIP2, stream);) { read =
-                         * unzipped.read(b, 0, size); }
-                         */
-                        read = size;
+                        try (CompressorInputStream unzipped = new CompressorStreamFactory()
+                                .createCompressorInputStream(
+                                        CompressorStreamFactory.BZIP2, stream);)
+                        {
+                            read = unzipped.read(b, 0, size);
+                        }
                     }
                     else
                     {
