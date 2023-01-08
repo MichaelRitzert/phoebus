@@ -370,7 +370,7 @@ public class NodeData implements Cloneable, Iterable<NodeData>
         {
             throw new IllegalArgumentException("No child of mine.");
         }
-        newNode.parent = this;
+        newNode.setParent(this);
         this.children.add(newNode);
         invalidate();
     }
@@ -418,5 +418,15 @@ public class NodeData implements Cloneable, Iterable<NodeData>
             this.name = name;
             invalidate();
         }
+    }
+
+    private void setParent(final NodeData parent)
+    {
+        if (null != this.parent)
+        {
+            throw new IllegalArgumentException("No orphan.");
+        }
+        invalidate();
+        this.parent = parent;
     }
 }
