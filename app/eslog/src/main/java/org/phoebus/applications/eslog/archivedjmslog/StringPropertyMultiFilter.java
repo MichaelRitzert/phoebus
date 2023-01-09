@@ -2,6 +2,8 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.util.function.Function;
 
+import org.phoebus.applications.eslog.Activator;
+
 /**
  * A {@link PropertyFilter} matching a string property of a message against a
  * set of fixed values.

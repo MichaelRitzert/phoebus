@@ -2,8 +2,7 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.time.Instant;
 
-abstract public class LogMessage
-        implements Comparable<LogMessage>
+abstract public class LogMessage implements Comparable<LogMessage>
 {
     @Override
     /**

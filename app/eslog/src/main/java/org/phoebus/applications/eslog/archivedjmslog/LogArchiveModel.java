@@ -32,11 +32,17 @@ public class LogArchiveModel extends MergedModel<EventLogMessage>
         {
             if (!this.messages.isEmpty())
             {
-                Instant lastTime = this.messages.get(0).getTime();
+                // we cannot rely on the sort order of messages. Sorting the
+                // table will sort this list!
+                final var lastTime = this.messages.parallelStream()
+                        .map(EventLogMessage::getTime)
+                        // reverse the sort order
+                        .sorted((a, b) -> b.compareTo(a)).findFirst().get();
                 Instant thisTime = msg.getTime();
-                msg.setDelta(lastTime.toEpochMilli() - thisTime.toEpochMilli());
+                msg.setDelta(thisTime.toEpochMilli() - lastTime.toEpochMilli());
             }
-            this.messages.add(0, msg);
+            this.messages.add(msg);
         }
+        notifyListeners();
     }
 }

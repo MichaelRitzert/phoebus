@@ -2,23 +2,37 @@ package org.phoebus.applications.eslog.archivedjmslog;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.ParameterizedType;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-import javax.json.Json;
-import javax.json.JsonObject;
-
-import org.phoebus.applications.eslog.esclient.ElasticsearchClient;
-import org.phoebus.applications.eslog.esclient.ScrollSettings;
+import org.apache.http.HttpHost;
+import org.elasticsearch.client.RestClient;
+import org.phoebus.applications.eslog.Activator;
 import org.phoebus.framework.jobs.Job;
 import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.framework.jobs.JobMonitor;
 import org.phoebus.framework.jobs.JobRunnable;
+import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.Time;
+import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.MatchQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.query_dsl.RangeQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.TermsQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.TermsQueryField;
+import co.elastic.clients.elasticsearch.core.SearchRequest;
+import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.json.JsonData;
+import co.elastic.clients.json.jackson.JacksonJsonpMapper;
+import co.elastic.clients.transport.rest_client.RestClientTransport;
 
 /**
  *
@@ -30,30 +44,35 @@ import org.phoebus.framework.jobs.JobRunnable;
 public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
 {
     /** Number of hits per page when scrolling is used. */
-    protected static final int PAGE_SIZE = 10000;
+    protected static final int PAGE_SIZE = 1000;
 
     protected final String dateField;
-    protected String mapping;
     protected final String server;
-    protected Function<JsonObject, T> parser;
+    protected final String index;
+    protected final int port;
+    protected final String protocol;
 
     protected Job queryJob;
+    protected final Function<Hit<T>, T> converter;
     protected Class<T> parameterType;
 
     protected List<T> messages;
 
     @SuppressWarnings("unchecked")
-    public ElasticsearchModel(String server, String mapping, String dateField,
-            Function<JsonObject, T> parser)
+    public ElasticsearchModel(String es_url, String index, String dateField,
+            Function<Hit<T>, T> converter) throws MalformedURLException
     {
         Activator.checkParameterString(dateField, "dateField"); //$NON-NLS-1$
-        Activator.checkParameterString(server, "server"); //$NON-NLS-1$
-        Activator.checkParameterString(mapping, "mapping"); //$NON-NLS-1$
-        Activator.checkParameter(parser, "parser"); //$NON-NLS-1$
+        Activator.checkParameterString(index, "index"); //$NON-NLS-1$
+        Activator.checkParameterString(es_url, "es_url"); //$NON-NLS-1$
         this.dateField = dateField;
-        this.server = server;
-        this.mapping = mapping;
-        this.parser = parser;
+        final var url = new URL(es_url);
+        this.index = index;
+        this.server = url.getHost();
+        final var port = url.getPort();
+        this.port = (port != -1) ? port : 9200;
+        this.protocol = url.getProtocol();
+        this.converter = converter;
         this.parameterType = ((Class<T>) ((ParameterizedType) getClass()
                 .getGenericSuperclass()).getActualTypeArguments()[0]);
     }
@@ -65,16 +84,10 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
      * results is implemented. Override to change the query.
      */
     @SuppressWarnings("nls")
-    protected JsonObject buildQuery(Instant from, Instant to, long maxResults)
+    protected Query buildQuery(Instant from, Instant to)
     {
-        var request = Json.createObjectBuilder();
-        var query = Json.createObjectBuilder();
-
-        var bool = Json.createObjectBuilder();
-        var conditions = Json.createArrayBuilder();
-        var not_conditions = Json.createArrayBuilder();
-        var have_not_conditions = false;
-        conditions.add(getTimeQuery(from, to));
+        var query = new Query.Builder();
+        var bool = new BoolQuery.Builder().must(getTimeQuery(from, to));
         synchronized (this)
         {
             if (null != this.filters)
@@ -83,42 +96,20 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
                 {
                     if (filter.isInverted())
                     {
-                        not_conditions.add(getFilter(filter));
-                        have_not_conditions = true;
+                        bool = bool.mustNot(getFilter(filter));
                     }
                     else
                     {
-                        conditions.add(getFilter(filter));
+                        bool = bool.must(getFilter(filter));
                     }
                 }
             }
         }
-        bool.add("filter", conditions);
-        if (have_not_conditions)
-        {
-            bool.add("must_not", not_conditions);
-        }
-
-        if (0 >= maxResults)
-        {
-            // if we want all results, we can use the fastest possible sort in
-            // the database.
-            request.add("sort", "_doc");
-        }
-        else
-        {
-            // however, if we need only the latest n results, we have to sort by
-            // date.
-            request.add("sort",
-                    Json.createObjectBuilder().add(this.dateField, "desc"));
-            request.add("size", maxResults);
-        }
-        query.add("bool", bool);
-        request.add("query", query);
-        return request.build();
+        query.bool(bool.build());
+        return query.build();
     }
 
-    protected JsonObject getFilter(PropertyFilter filter)
+    protected Query getFilter(PropertyFilter filter)
     {
         if (filter instanceof StringPropertyFilter)
         {
@@ -131,23 +122,22 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
         throw new IllegalArgumentException("Filter type not supported."); //$NON-NLS-1$
     }
 
-    @SuppressWarnings("nls")
-    protected JsonObject getFilterQuery(StringPropertyFilter filter)
+    protected Query getFilterQuery(StringPropertyFilter filter)
     {
-        return Json.createObjectBuilder()
-                .add("match", Json.createObjectBuilder()
-                        .add(filter.getProperty(), filter.getPattern()).build())
-                .build();
+        return MatchQuery.of(
+                r -> r.field(filter.getProperty()).query(filter.getPattern()))
+                ._toQuery();
     }
 
-    @SuppressWarnings("nls")
-    protected JsonObject getFilterQuery(StringPropertyMultiFilter filter)
+    protected Query getFilterQuery(StringPropertyMultiFilter filter)
     {
-        var matches = Json.createArrayBuilder();
-        Arrays.stream(filter.getPatterns()).forEach(matches::add);
-        return Json.createObjectBuilder().add("terms",
-                Json.createObjectBuilder().add(filter.getProperty(), matches))
-                .build();
+        final var patterns = Stream.of(filter.getPatterns()).map(FieldValue::of)
+                .collect(Collectors.toList());
+        final var termsQueryField = new TermsQueryField.Builder()
+                .value(patterns).build();
+        return TermsQuery
+                .of(r -> r.field(filter.getProperty()).terms(termsQueryField))
+                ._toQuery();
     }
 
     @SuppressWarnings("unchecked")
@@ -173,19 +163,16 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
      * millis since the epoch. E.g. if the time zone information is missing…
      */
     @SuppressWarnings("nls")
-    protected JsonObject getTimeQuery(Instant from, Instant to)
+    protected Query getTimeQuery(Instant from, Instant to)
     {
-        var timematch = Json.createObjectBuilder();
-        timematch.add("gte", from.toEpochMilli());
-        timematch.add("lte", to.toEpochMilli());
-        timematch.add("format", "epoch_millis");
-        return Json.createObjectBuilder().add("range",
-                Json.createObjectBuilder().add(this.dateField, timematch))
-                .build();
+        return RangeQuery.of(r -> r.field(this.dateField)
+                .gte(JsonData.of(from.toEpochMilli()))
+                .lte(JsonData.of(to.toEpochMilli())).format("epoch_millis"))
+                ._toQuery();
     }
 
     @Override
-    public void refresh(Instant from, Instant to, long maxResults)
+    public void refresh(Instant from, Instant to)
     {
         Activator.checkParameter(from, "from"); //$NON-NLS-1$
         Activator.checkParameter(to, "to"); //$NON-NLS-1$
@@ -199,31 +186,48 @@ public class ElasticsearchModel<T extends LogMessage> extends ArchiveModel<T>
                         @Override
                         public void run(JobMonitor monitor) throws Exception
                         {
-                            List<T> result = new LinkedList<>();
-                            ScrollSettings ss = null;
-                            if (0 >= maxResults)
+                            final var restClient = RestClient
+                                    .builder(new HttpHost(
+                                            ElasticsearchModel.this.server,
+                                            ElasticsearchModel.this.port,
+                                            ElasticsearchModel.this.protocol))
+                                    .build();
+                            final var transport = new RestClientTransport(
+                                    restClient, new JacksonJsonpMapper());
+                            final var client = new ElasticsearchClient(
+                                    transport);
+
+                            final Time keepAlive = Time.of(t -> t.time("60s"));
+                            final var query = buildQuery(from, to);
+                            final var pitResult = client.openPointInTime(
+                                    f -> f.index(index).keepAlive(keepAlive));
+                            final var pitId = pitResult.id();
+
+                            final var result = new LinkedList<T>();
+                            boolean done = false;
+                            while (!done)
                             {
-                                // unlimited number of results requested ⇒ use
-                                // scrolling.
-                                ss = new ScrollSettings("1m", //$NON-NLS-1$
-                                        ElasticsearchModel.PAGE_SIZE);
+                                final var request = SearchRequest.of(r -> r
+                                        .query(query)
+                                        .source(sc -> sc.fetch(false))
+                                        .pit(p -> p.id(pitId)
+                                                .keepAlive(keepAlive))
+                                        .size(PAGE_SIZE).from(result.size())
+                                        .fields(ff -> ff.field("*"))
+                                        .fields(ff -> ff.field(dateField)
+                                                .format("epoch_millis")));
+
+                                final var search = client.search(request,
+                                        parameterType);
+                                result.addAll(search.hits().hits().stream()
+                                        .map(ElasticsearchModel.this.converter)
+                                        .collect(Collectors.toList()));
+                                done = search.hits().total().value() == result
+                                        .size();
                             }
-                            ElasticsearchClient client = new ElasticsearchClient(
-                                    ElasticsearchModel.this.server, hit -> {
-                                        Optional.ofNullable(
-                                                ElasticsearchModel.this.parser
-                                                        .apply(hit))
-                                                .ifPresent(result::add);
-                                        return !monitor.isCanceled();
-                                    });
-                            client.setScrollSettings(ss);
-                            var query = buildQuery(from, to, maxResults);
-                            client.executeQuery(ElasticsearchModel.this.mapping,
-                                    query);
-                            if (0 >= maxResults)
-                            {
-                                Collections.sort(result);
-                            }
+                            client.closePointInTime(p -> p.id(pitId));
+
+                            Collections.sort(result);
                             synchronized (ElasticsearchModel.this)
                             {
                                 ElasticsearchModel.this.messages = result;

@@ -7,11 +7,13 @@ import java.time.Instant;
 import java.time.temporal.TemporalAmount;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Logger;
 
+import org.phoebus.applications.eslog.Activator;
 import org.phoebus.util.time.TimeParser;
 
 import javafx.collections.FXCollections;
@@ -24,6 +26,7 @@ public class MergedModel<T extends LogMessage>
     protected ArchiveModel<T> archive;
     protected LiveModel<T> live;
     protected ObservableList<T> messages = FXCollections.observableArrayList();
+    protected List<Runnable> messagesChangedListeners = new LinkedList<>();
     protected String startSpec = "-8 hour"; //$NON-NLS-1$
     protected String endSpec = TimeParser.NOW;
 
@@ -55,6 +58,14 @@ public class MergedModel<T extends LogMessage>
                 .getGenericSuperclass()).getActualTypeArguments()[0]);
     }
 
+    public void addChangeListener(final Runnable r)
+    {
+        synchronized (this.messagesChangedListeners)
+        {
+            this.messagesChangedListeners.add(r);
+        }
+    }
+
     protected void expireMessages()
     {
         Instant cutoff;
@@ -68,7 +79,7 @@ public class MergedModel<T extends LogMessage>
             // about it.
             return;
         }
-        Logger.getLogger(Activator.ID)
+        Activator.logger
                 .fine(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
 
         long expired = 0L;
@@ -88,8 +99,7 @@ public class MergedModel<T extends LogMessage>
                 ++expired;
             }
         }
-        Logger.getLogger(Activator.ID)
-                .fine(String.format("%d messages expired.", expired)); //$NON-NLS-1$
+        Activator.logger.fine(String.format("%d messages expired.", expired)); //$NON-NLS-1$
     }
 
     public String getEndSpec()
@@ -102,9 +112,9 @@ public class MergedModel<T extends LogMessage>
         return this.filters;
     }
 
-    protected void getFromArchive(Instant from, Instant to, long maxResults)
+    protected void getFromArchive(Instant from, Instant to)
     {
-        this.archive.refresh(from, to, maxResults);
+        this.archive.refresh(from, to);
     }
 
     @SuppressWarnings("unchecked")
@@ -126,6 +136,7 @@ public class MergedModel<T extends LogMessage>
     public void messagesRetrieved(ArchiveModel<T> model)
     {
         this.messages.addAll(Arrays.asList(model.getMessages()));
+        notifyListeners();
     }
 
     @Override
@@ -139,6 +150,18 @@ public class MergedModel<T extends LogMessage>
         synchronized (this.messages)
         {
             this.messages.add(msg);
+        }
+        notifyListeners();
+    }
+
+    protected void notifyListeners()
+    {
+        synchronized (this.messagesChangedListeners)
+        {
+            for (final var r : this.messagesChangedListeners)
+            {
+                r.run();
+            }
         }
     }
 
@@ -193,12 +216,13 @@ public class MergedModel<T extends LogMessage>
             throws IllegalArgumentException
     {
         var parsed = TimeParser.parseInstantOrTemporalAmount(spec);
-        if ((null == parsed) || (parsed.equals(Duration.ZERO) && !TimeParser.NOW.equals(spec)))
+        if ((null == parsed) || (parsed.equals(Duration.ZERO)
+                && !TimeParser.NOW.equals(spec)))
         {
             var errorText = String.format(
                     "Time specification cannot be parsed: %s", //$NON-NLS-1$
                     spec);
-            Logger.getLogger(Activator.ID).info(errorText);
+            Activator.logger.info(errorText);
             throw new IllegalArgumentException(errorText);
         }
 
@@ -227,7 +251,7 @@ public class MergedModel<T extends LogMessage>
         if (null != this.archive)
         {
             this.archive.refresh(timeSpecToInstant(this.startSpec),
-                    timeSpecToInstant(this.endSpec), 0);
+                    timeSpecToInstant(this.endSpec));
         }
     }
 }

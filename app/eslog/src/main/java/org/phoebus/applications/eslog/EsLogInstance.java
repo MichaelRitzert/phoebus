@@ -1,11 +1,9 @@
 package org.phoebus.applications.eslog;
 
-import java.text.SimpleDateFormat;
+import java.net.MalformedURLException;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 
-import javax.json.Json;
-import javax.json.JsonObject;
 import org.phoebus.applications.eslog.archivedjmslog.ElasticsearchModel;
 import org.phoebus.applications.eslog.archivedjmslog.JMSReceiverPool;
 import org.phoebus.applications.eslog.archivedjmslog.LiveModel;
@@ -26,6 +24,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableColumn.CellDataFeatures;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.util.Callback;
@@ -93,11 +92,13 @@ class EsLogInstance implements AppInstance
                         // TODO: selection, … in other words, make it usable
 
                         this.setText(item);
+                        this.setTooltip(new Tooltip(this.getTableRow().getItem().toString()));
                     }
                     else
                     {
                         this.setText(null);
                         this.setStyle(null);
+                        this.setTooltip(null);
                     }
                 }
             };
@@ -171,7 +172,8 @@ class EsLogInstance implements AppInstance
         filterBtn.setMnemonicParsing(true);
         filterBtn.setOnAction(this::openFilterDialog);
 
-        final var msgList = new TableView<EventLogMessage>(model.getObservable());
+        final var msgList = new TableView<EventLogMessage>(
+                model.getObservable());
         var colDate = new TableColumn<EventLogMessage, String>("Date");
         colDate.setMinWidth(170);
         colDate.setCellValueFactory(new LogValueFactory(EventLogMessage.DATE));
@@ -206,7 +208,9 @@ class EsLogInstance implements AppInstance
         msgList.getColumns().add(colDelta);
 
         msgList.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        msgList.getSortOrder().add(colDate);
 
+        model.addChangeListener(msgList::sort);
         model.updateFromArchive();
 
         // geometry
@@ -235,69 +239,56 @@ class EsLogInstance implements AppInstance
     @SuppressWarnings("nls")
     public LogArchiveModel createModel()
     {
-        final String url = "https://sussrv04.ziti.uni-heidelberg.de";
-        final String index = "messagelog";
-        final String jms_url = "failover:(tcp://sussrv04.ziti.uni-heidelberg.de:61616)";
-        final String jms_user = null;
-        final String jms_password = null;
-        final String jms_topic = "LOG";
-
         ElasticsearchModel<EventLogMessage> archive = null;
-        if (null != url)
+        if (null != EsLogPreferences.es_url)
         {
-            archive = new ElasticsearchModel<EventLogMessage>(url, index,
-                    "CREATETIME", //$NON-NLS-1$
-                    EventLogMessage::fromElasticsearch)
+            try
             {
-                @Override
-                protected JsonObject getTimeQuery(Instant from, Instant to)
+                archive = new ElasticsearchModel<EventLogMessage>(
+                        EsLogPreferences.es_url, EsLogPreferences.es_index,
+                        "CREATETIME", EventLogMessage::fromElasticsearch) //$NON-NLS-1$
                 {
-                    var df = new SimpleDateFormat(EventLogMessage.DATE_FORMAT);
-                    return Json.createObjectBuilder().add("range", Json
-                            .createObjectBuilder()
-                            .add(this.dateField, Json.createObjectBuilder()
-                                    .add("gte", df.format(from.toEpochMilli()))
-                                    .add("lte", df.format(to.toEpochMilli()))))
-                            .build();
-                }
-
-                @Override
-                public EventLogMessage[] getMessages()
-                {
-                    EventLogMessage[] result = super.getMessages();
-                    Instant lastTime = null;
-                    for (EventLogMessage msg : result)
+                    @Override
+                    public EventLogMessage[] getMessages()
                     {
-                        var thisTime = msg.getTime();
-                        if (null != lastTime)
+                        EventLogMessage[] result = super.getMessages();
+                        Instant lastTime = null;
+                        for (EventLogMessage msg : result)
                         {
-                            msg.setDelta(thisTime.toEpochMilli()
-                                    - lastTime.toEpochMilli());
+                            var thisTime = msg.getTime();
+                            if (null != lastTime)
+                            {
+                                msg.setDelta(thisTime.toEpochMilli()
+                                        - lastTime.toEpochMilli());
+                            }
+                            lastTime = thisTime;
                         }
-                        lastTime = thisTime;
+                        return result;
                     }
-                    return result;
-                }
-            };
+                };
+            }
+            catch (MalformedURLException e)
+            {
+                Activator.logger.warning("Invalid archive URL configured."); //$NON-NLS-1$
+            }
         }
         else
         {
-            // TODO Activator.getLogger().config("No archive URL configured.");
-            // //$NON-NLS-1$
+            Activator.logger.config("No archive URL configured."); //$NON-NLS-1$
         }
 
         LiveModel<EventLogMessage> live = null;
-        if (null != jms_url)
+        if (!EsLogPreferences.jms_url.isEmpty())
         {
-            var receiver = JMSReceiverPool.getReceiver(jms_url, jms_user,
-                    jms_password, jms_topic);
-            live = new LiveModel<>(receiver, jms_topic, "CREATETIME",
-                    EventLogMessage::fromJMS);
+            var receiver = JMSReceiverPool.getReceiver(EsLogPreferences.jms_url,
+                    EsLogPreferences.jms_user, EsLogPreferences.jms_password,
+                    EsLogPreferences.jms_topic);
+            live = new LiveModel<>(receiver, EsLogPreferences.jms_topic,
+                    "CREATETIME", EventLogMessage::fromJMS);
         }
         else
         {
-            // TODO Activator.getLogger().config("No JMS URL configured.");
-            // //$NON-NLS-1$
+            Activator.logger.config("No JMS URL configured."); //$NON-NLS-1$
         }
 
         return new LogArchiveModel(archive, live);

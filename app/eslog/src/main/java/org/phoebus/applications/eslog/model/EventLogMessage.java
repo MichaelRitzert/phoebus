@@ -3,28 +3,29 @@ package org.phoebus.applications.eslog.model;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
+
 import javax.jms.JMSException;
 import javax.jms.MapMessage;
-import javax.json.JsonObject;
 
 import org.phoebus.applications.eslog.archivedjmslog.LogMessage;
 import org.phoebus.util.time.SecondsParser;
 
-//import org.csstudio.logging.JMSLogMessage;
-//import org.csstudio.logging.es.archivedjmslog.LogMessage;
+import co.elastic.clients.elasticsearch.core.search.Hit;
 
 public class EventLogMessage extends LogMessage
 {
-    /** Property for message ID in RDB */
-    public static final String ID = "ID"; //$NON-NLS-1$
-
     /** Property for Time when message was added to log */
     public static final String DATE = "CREATETIME"; //$NON-NLS-1$
 
     public static final String DATE_FORMAT = "yyyy-MM-dd HH:mm:ss.SSS"; //$NON-NLS-1$
+    public static final DateTimeFormatter date_formatter = DateTimeFormatter
+            .ofPattern(DATE_FORMAT).withZone(ZoneId.systemDefault());
 
     public static final String HOST = "HOST"; //$NON-NLS-1$
 
@@ -40,24 +41,25 @@ public class EventLogMessage extends LogMessage
     /** Map of property names and values */
     private final Map<String, String> properties = new HashMap<>();
     private String delta = null;
+    private Instant date;
 
     @SuppressWarnings("nls")
-    static final String[] PROPERTY_NAMES = { "CREATETIME", "TEXT", "NAME",
-            "CLASS", "USER", "HOST", "APPLICATION-ID", "SEVERITY" };
+    static final public String[] PROPERTY_NAMES = { "TEXT", "NAME", "CLASS",
+            "USER", "HOST", "APPLICATION-ID", "SEVERITY" };
 
     @SuppressWarnings("nls")
-    public static EventLogMessage fromElasticsearch(JsonObject json)
+    public static EventLogMessage fromElasticsearch(Hit<EventLogMessage> hit)
     {
-        EventLogMessage msg = new EventLogMessage();
-        var source = json.getJsonObject("_source");
+        final var msg = new EventLogMessage();
+        msg.date = Instant.ofEpochMilli(
+                Long.valueOf(hit.fields().get(EventLogMessage.DATE).toJson()
+                        .asJsonArray().getString(0)));
         for (String name : EventLogMessage.PROPERTY_NAMES)
         {
-            if (source.containsKey(name))
-            {
-                msg.properties.put(name, source.getString(name));
-            }
+            final var val = hit.fields().get(name).toJson().asJsonArray()
+                    .getString(0);
+            if (null != val) msg.properties.put(name, val);
         }
-        msg.properties.put("ID", json.getString("_id"));
         msg.verify();
         return msg;
     }
@@ -72,6 +74,15 @@ public class EventLogMessage extends LogMessage
                 msg.properties.put(name, message.getString(name));
             }
             msg.properties.put("ID", message.getJMSMessageID()); //$NON-NLS-1$
+            final var DATE = message.getString(EventLogMessage.DATE);
+            try
+            {
+                msg.date = Instant.parse(DATE);
+            }
+            catch (DateTimeParseException e)
+            {
+                msg.date = Instant.from(date_formatter.parse(DATE));
+            }
             msg.verify();
             return msg;
         }
@@ -91,8 +102,7 @@ public class EventLogMessage extends LogMessage
         EventLogMessage o = (EventLogMessage) other;
 
         // first compare by date
-        int r = this.getPropertyValue(EventLogMessage.DATE)
-                .compareTo(o.getPropertyValue(EventLogMessage.DATE));
+        int r = this.date.compareTo(o.date);
         if (0 != r)
         {
             return r;
@@ -122,6 +132,10 @@ public class EventLogMessage extends LogMessage
             return false;
         }
         EventLogMessage msg = (EventLogMessage) other;
+        if (this.date != msg.date)
+        {
+            return false;
+        }
         for (String s : EventLogMessage.PROPERTY_NAMES)
         {
             if (!this.getPropertyValue(s).equals(msg.getPropertyValue(s)))
@@ -135,7 +149,10 @@ public class EventLogMessage extends LogMessage
     /** @return Iterator over all properties in this message */
     public Iterator<String> getProperties()
     {
-        return this.properties.keySet().iterator();
+        Set<String> keys = new HashSet<>();
+        keys.addAll(this.properties.keySet());
+        keys.add(EventLogMessage.DATE);
+        return keys.iterator();
     }
 
     @Override
@@ -145,31 +162,24 @@ public class EventLogMessage extends LogMessage
         {
             return this.delta;
         }
+        if (EventLogMessage.DATE.equals(id))
+        {
+            return EventLogMessage.date_formatter.format(date);
+        }
+
         return this.properties.get(id);
     }
 
     @Override
     public Instant getTime()
     {
-        try
-        {
-            final var formatter = DateTimeFormatter.ofPattern(DATE_FORMAT)
-                    .withZone(ZoneId.systemDefault());
-            return Instant.from(
-                    formatter.parse(getPropertyValue(EventLogMessage.DATE)));
-        }
-        catch (NumberFormatException e)
-        {
-            System.err.println(getPropertyValue(EventLogMessage.DATE));
-            e.printStackTrace();
-            return Instant.ofEpochMilli(0);
-        }
+        return this.date;
     }
 
     @Override
     public int hashCode()
     {
-        return this.properties.hashCode();
+        return this.properties.hashCode() ^ this.date.hashCode();
     }
 
     /**
@@ -188,16 +198,11 @@ public class EventLogMessage extends LogMessage
     public String toString()
     {
         StringBuilder buf = new StringBuilder();
-        buf.append("Message ").append(this.getPropertyValue(EventLogMessage.ID))
-                .append(":");
+        buf.append("Message:");
         Iterator<String> props = getProperties();
         while (props.hasNext())
         {
             String prop = props.next();
-            if (EventLogMessage.ID.equals(prop))
-            {
-                continue;
-            }
             buf.append("\n  ").append(prop).append(": ")
                     .append(getPropertyValue(prop));
         }
@@ -208,8 +213,7 @@ public class EventLogMessage extends LogMessage
     public void verify() throws IllegalArgumentException
     {
         // this is the absolute minimum a message should have.
-        if (!this.properties.containsKey(EventLogMessage.DATE)
-                || !this.properties.containsKey(EventLogMessage.SEVERITY)
+        if (!this.properties.containsKey(EventLogMessage.SEVERITY)
                 || !this.properties.containsKey(EventLogMessage.TEXT))
         {
             throw new IllegalArgumentException("Invalid log message."); //$NON-NLS-1$

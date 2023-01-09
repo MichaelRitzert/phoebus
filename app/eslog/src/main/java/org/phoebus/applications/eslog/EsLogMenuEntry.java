@@ -18,7 +18,7 @@ public class EsLogMenuEntry implements MenuEntry
     @Override
     public Image getIcon()
     {
-        return ImageCache.getImage(EsLog.class, "/icons/eslog.png");
+        return ImageCache.getImage(Activator.class, "/icons/eslog.png");
     }
 
     @Override
@@ -31,6 +31,6 @@ public class EsLogMenuEntry implements MenuEntry
     public Void call() throws Exception
     {
         ApplicationService.createInstance(EsLogApp.NAME);
-		return null;
+        return null;
     }
 }
