@@ -92,7 +92,8 @@ class EsLogInstance implements AppInstance
                         // TODO: selection, … in other words, make it usable
 
                         this.setText(item);
-                        this.setTooltip(new Tooltip(this.getTableRow().getItem().toString()));
+                        this.setTooltip(new Tooltip(
+                                this.getTableRow().getItem().toString()));
                     }
                     else
                     {
