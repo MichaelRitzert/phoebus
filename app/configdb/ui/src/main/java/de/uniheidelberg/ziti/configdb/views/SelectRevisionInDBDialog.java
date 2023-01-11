@@ -11,12 +11,15 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.util.Callback;
 import de.uniheidelberg.ziti.configdb.Messages;
 import de.uniheidelberg.ziti.configdb.io.DBReader;
 import de.uniheidelberg.ziti.configdb.models.DBBranchHistory;
@@ -31,6 +34,38 @@ public class SelectRevisionInDBDialog extends Dialog<DBCommitInfo>
     private TableView<DBCommitInfo> revisionTable;
     private final DBFileInfo file;
     private Map<String, DBBranchHistory> revisions;
+
+    class CommitCellFactory<T> implements
+            Callback<TableColumn<DBCommitInfo, T>, TableCell<DBCommitInfo, T>>
+    {
+        @Override
+        public TableCell<DBCommitInfo, T> call(
+                TableColumn<DBCommitInfo, T> arg0)
+        {
+            final var tableCell = new TableCell<DBCommitInfo, T>()
+            {
+                @Override
+                protected void updateItem(T item, boolean empty)
+                {
+                    super.updateItem(item, empty);
+
+                    if (!empty && (null != this.getTableRow().getItem()))
+                    {
+                        this.setText(item.toString());
+                        final var info = this.getTableRow().getItem();
+                        final var comment = info.getComment();
+                        this.setTooltip(new Tooltip(comment));
+                    }
+                    else
+                    {
+                        this.setText(null);
+                        this.setTooltip(null);
+                    }
+                }
+            };
+            return tableCell;
+        }
+    }
 
     public SelectRevisionInDBDialog(final DBFileInfo file)
     {
@@ -84,9 +119,6 @@ public class SelectRevisionInDBDialog extends Dialog<DBCommitInfo>
                             .getSelectedItem();
                     final var commits = SelectRevisionInDBDialog.this.revisions
                             .get(item);
-                    System.out.println("selected");
-                    System.out.println(item);
-                    System.out.println(commits.getCommits().size());
                     SelectRevisionInDBDialog.this.revisionTable
                             .setItems(FXCollections
                                     .observableArrayList(commits.getCommits()));
@@ -107,29 +139,20 @@ public class SelectRevisionInDBDialog extends Dialog<DBCommitInfo>
         this.revisionTable = new TableView<>();
         layout.add(this.revisionTable, 1, 2);
         this.revisionTable.setPrefHeight(100);
-        // ColumnViewerToolTipSupport.enableFor(this.revisionTable);
         final var colR1 = new TableColumn<DBCommitInfo, Number>(
                 Messages.SelectRevisionInDBDialog_CommitIdColumn);
         this.revisionTable.getColumns().add(colR1);
         colR1.setPrefWidth(100);
         colR1.setCellValueFactory(
                 ci -> new SimpleLongProperty(ci.getValue().getId()));
-        // @Override
-        // public String getToolTipText(Object element)
-        // {
-        // return ((DBCommitInfo) element).getComment();
-        // }
+        colR1.setCellFactory(new CommitCellFactory<>());
         final var colR2 = new TableColumn<DBCommitInfo, String>(
                 Messages.SelectRevisionInDBDialog_DateColumn);
         this.revisionTable.getColumns().add(colR2);
         colR2.setPrefWidth(150);
         colR2.setCellValueFactory(ci -> new SimpleStringProperty(
                 ci.getValue().getTimestamp().toString()));
-        // @Override
-        // public String getToolTipText(Object element)
-        // {
-        // return ((DBCommitInfo) element).getComment();
-        // }
+        colR2.setCellFactory(new CommitCellFactory<>());
 
         getDialogPane().setContent(layout);
         setResultConverter(this::buttonPressed);
