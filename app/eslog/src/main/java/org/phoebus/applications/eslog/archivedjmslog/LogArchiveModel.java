@@ -3,7 +3,6 @@ package org.phoebus.applications.eslog.archivedjmslog;
 import java.time.Instant;
 
 import org.phoebus.applications.eslog.model.EventLogMessage;
-import org.phoebus.util.time.TimeParser;
 
 import javafx.collections.ObservableList;
 
@@ -24,7 +23,7 @@ public class LogArchiveModel extends MergedModel<EventLogMessage>
     public void newMessage(EventLogMessage msg)
     {
         // ignore the message if we are not in "NOW" mode.
-        if (!TimeParser.NOW.equals(this.endSpec))
+        if (!isNowMode())
         {
             return;
         }
