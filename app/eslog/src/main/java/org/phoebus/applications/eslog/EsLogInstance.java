@@ -246,7 +246,8 @@ class EsLogInstance implements AppInstance
             {
                 archive = new ElasticsearchModel<EventLogMessage>(
                         EsLogPreferences.es_url, EsLogPreferences.es_index,
-                        "CREATETIME", EventLogMessage::fromElasticsearch) //$NON-NLS-1$
+                        EventLogMessage.DATE,
+                        EventLogMessage::fromElasticsearch)
                 {
                     @Override
                     public EventLogMessage[] getMessages()
@@ -284,7 +285,7 @@ class EsLogInstance implements AppInstance
                     EsLogPreferences.jms_user, EsLogPreferences.jms_password,
                     EsLogPreferences.jms_topic);
             live = new LiveModel<>(receiver, EsLogPreferences.jms_topic,
-                    "CREATETIME", EventLogMessage::fromJMS);
+                    EventLogMessage.DATE, EventLogMessage::fromJMS);
         }
         else
         {
