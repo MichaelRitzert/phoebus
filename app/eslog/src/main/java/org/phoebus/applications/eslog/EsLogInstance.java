@@ -148,7 +148,6 @@ class EsLogInstance implements AppInstance
             final var t = model.getTimerangeText();
             startBox.setText(t[0]);
             endBox.setText(t[1]);
-            timeUpdating = false;
         });
 
         startBox.setOnAction(e -> {
