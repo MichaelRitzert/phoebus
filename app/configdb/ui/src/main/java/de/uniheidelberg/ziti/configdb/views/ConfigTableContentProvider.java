@@ -47,14 +47,8 @@ public class ConfigTableContentProvider
 
     public CombinedValues[] getElements(NodeData inputElement)
     {
-        if (!(inputElement instanceof NodeData))
-        {
-            return null;
-        }
-        final NodeData n = (NodeData) inputElement;
-
         this.cv = new TreeMap<>();
-        fillCV(n, n, ""); //$NON-NLS-1$
+        fillCV(inputElement, inputElement, ""); //$NON-NLS-1$
         final CombinedValues ret[] = new CombinedValues[this.cv.size()];
         this.cv.values().toArray(ret);
         return ret;
