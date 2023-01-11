@@ -80,7 +80,7 @@ public class MergedModel<T extends LogMessage>
             return;
         }
         Activator.logger
-                .fine(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
+                .finer(String.format("Expiring from %s", cutoff.toString())); //$NON-NLS-1$
 
         long expired = 0L;
         synchronized (this.messages)
@@ -99,7 +99,11 @@ public class MergedModel<T extends LogMessage>
                 ++expired;
             }
         }
-        Activator.logger.fine(String.format("%d messages expired.", expired)); //$NON-NLS-1$
+        if (expired > 0)
+        {
+            Activator.logger
+                    .fine(String.format("%d messages expired.", expired)); //$NON-NLS-1$
+        }
     }
 
     public String getEndSpec()
