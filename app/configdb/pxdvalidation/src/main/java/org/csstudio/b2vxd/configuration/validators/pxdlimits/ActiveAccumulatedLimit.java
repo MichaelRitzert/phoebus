@@ -28,7 +28,7 @@ class ActiveAccumulatedLimit
     {
         this.limit = limit;
         this.prefix = prefix;
-        this.remainingEntries = new HashMap<String, Boolean>(limit.entries);
+        this.remainingEntries = new HashMap<>(limit.entries);
         LOGGER.fine("Starting evaluation of " + this);
     }
 
