@@ -92,7 +92,8 @@ class AccumulatedLimit
         // exception simply propagates
         this.value = Double.parseDouble(vNodes.item(0).getTextContent());
         final NamedNodeMap vAttrs = vNodes.item(0).getAttributes();
-        this.absoluteLimit = "yes".equals(vAttrs.getNamedItem("absolute")); //$NON-NLS-1$ $NON-NLS-2$
+        this.absoluteLimit = "yes" //$NON-NLS-1$
+                .equals(vAttrs.getNamedItem("absolute").getTextContent()); // $NON-NLS-2$
         final Node mNode = vAttrs.getNamedItem("mode"); //$NON-NLS-1$
         if (null == mNode) throw new RuntimeException(
                 "Invalid XML format: no comparison mode");
@@ -142,11 +143,13 @@ class AccumulatedLimit
     public String toString()
     {
         StringBuilder sb = new StringBuilder("Limit \"");
+        if (this.absoluteLimit) sb.append("|");
         for (Map.Entry<String, Boolean> e : this.entries.entrySet())
         {
             sb.append(e.getValue() ? '-' : '+');
             sb.append(e.getKey());
         }
+        if (this.absoluteLimit) sb.append("|");
         sb.append(this.comparator);
         sb.append(this.value);
         sb.append('"');
