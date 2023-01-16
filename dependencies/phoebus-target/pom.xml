@@ -320,7 +320,18 @@
       <artifactId>elasticsearch-rest-client-sniffer</artifactId>
       <version>${elasticsearch.version}</version>
     </dependency>
-    <!-- https://mvnrepository.com/artifact/org.jfxtras/jfxtras-controls -->
+    <!-- required by elastic client -->
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpclient</artifactId>
+      <version>4.5.14</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpcore</artifactId>
+      <version>4.4.16</version>
+    </dependency>
+
     <dependency>
       <groupId>org.jfxtras</groupId>
       <artifactId>jfxtras-controls</artifactId>
@@ -571,12 +582,11 @@
       <version>1.1.4</version>
     </dependency>
 
-    <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-all -->
+    <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-client -->
     <dependency>
       <groupId>org.apache.activemq</groupId>
-	  <!-- I did not manage to find out which subset of JARs is required, so for now let's use -all. -->
-      <artifactId>activemq-all</artifactId>
-      <version>5.16.3</version>
+      <artifactId>activemq-client</artifactId>
+      <version>5.17.3</version>
     </dependency>
   </dependencies>
 
