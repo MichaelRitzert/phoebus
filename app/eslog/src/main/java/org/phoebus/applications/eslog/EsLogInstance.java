@@ -249,13 +249,12 @@ class EsLogInstance implements AppInstance
     public LogArchiveModel createModel()
     {
         ElasticsearchModel<EventLogMessage> archive = null;
-        if (null != EsLogPreferences.es_url)
+        if (!EsLogPreferences.es_url.isEmpty())
         {
             try
             {
-                archive = new ElasticsearchModel<EventLogMessage>(
-                        EsLogPreferences.es_url, EsLogPreferences.es_index,
-                        EventLogMessage.DATE,
+                archive = new ElasticsearchModel<>(EsLogPreferences.es_url,
+                        EsLogPreferences.es_index, EventLogMessage.DATE,
                         EventLogMessage::fromElasticsearch)
                 {
                     @Override
